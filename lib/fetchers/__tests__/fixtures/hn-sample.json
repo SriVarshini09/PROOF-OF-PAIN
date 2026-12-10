@@ -1,0 +1,70 @@
+{
+  "hits": [
+    {
+      "objectID": "43100101",
+      "author": "alice_dev",
+      "created_at": "2026-11-15T14:22:10.000Z",
+      "created_at_i": 1763216530,
+      "title": "Ask HN: Why is invoice reconciliation still so painful?",
+      "story_text": "<p>Every month we spend 12 hours matching Stripe payouts &amp; bank CSVs.<p>Anyone found a reliable tool that doesn&#x27;t break on partial refunds?",
+      "comment_text": null,
+      "story_title": null,
+      "url": null,
+      "_tags": [
+        "story",
+        "author_alice_dev",
+        "story_43100101",
+        "ask_hn"
+      ]
+    },
+    {
+      "objectID": "43100202",
+      "author": "bob+ops",
+      "created_at": "2026-11-16T09:05:00.000Z",
+      "created_at_i": 1763283900,
+      "title": null,
+      "story_title": "Ask HN: Why is invoice reconciliation still so painful?",
+      "story_text": null,
+      "comment_text": "<p>We hit the exact same wall with <i>multi-currency</i> payouts.<p>Looked at <a href=\"https://example.com/tool\" rel=\"nofollow\">existing tools</a> &mdash; none handle &lt;1% FX drift cleanly.",
+      "_tags": [
+        "comment",
+        "author_bob+ops",
+        "story_43100101"
+      ]
+    },
+    {
+      "objectID": "43100303",
+      "author": "charlie",
+      "created_at": null,
+      "created_at_i": 1763370000,
+      "title": "Show HN: Minimal CSV parser for accounting teams",
+      "story_text": null,
+      "comment_text": null,
+      "story_title": null,
+      "url": "https://example.com/csv-parser",
+      "_tags": [
+        "story",
+        "author_charlie",
+        "story_43100303",
+        "show_hn"
+      ]
+    },
+    {
+      "objectID": "43100404",
+      "author": null,
+      "created_at": "2026-11-18T18:00:00.000Z",
+      "created_at_i": 1763488800,
+      "title": null,
+      "story_title": "Flaky CI pipelines in monorepos",
+      "comment_text": "<p>Our team wastes 2 hours a day re-running flaky Playwright tests&#33; &#8220;Just retry&#8221; is not a fix.",
+      "_tags": [
+        "comment",
+        "story_43100400"
+      ]
+    }
+  ],
+  "nbHits": 4,
+  "page": 0,
+  "nbPages": 1,
+  "hitsPerPage": 30
+}
