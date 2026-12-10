@@ -1001,17 +1001,17 @@ export function AnimatedLanding() {
                 AI never decides the verdict. A result counts as <strong style={{ color: "#fff" }}>strong</strong> only when it matches your problem, scores 4 or 5 on pain, and was posted within the last 365 days.
               </p>
               <div style={{ display: "grid", gap: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 15px", borderRadius: 11, background: "var(--pop-go-bg)", border: "1px solid var(--pop-go-border)", color: "#6ee7b7", fontSize: 14 }}>
-                  <strong>Go</strong>
-                  <span style={{ fontFamily: "ui-monospace, monospace" }}>20+ strong results</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", borderRadius: 11, background: "var(--pop-go-bg)", border: "1px solid var(--pop-go-border)", color: "#6ee7b7", fontSize: 14 }}>
+                  <strong style={{ flexShrink: 0 }}>Go</strong>
+                  <span style={{ fontFamily: "ui-monospace, monospace", textAlign: "right" }}>20+ strong results</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 15px", borderRadius: 11, background: "var(--pop-maybe-bg)", border: "1px solid var(--pop-maybe-border)", color: "#fde68a", fontSize: 14 }}>
-                  <strong>Maybe</strong>
-                  <span style={{ fontFamily: "ui-monospace, monospace" }}>5 to 19 strong results</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", borderRadius: 11, background: "var(--pop-maybe-bg)", border: "1px solid var(--pop-maybe-border)", color: "#fde68a", fontSize: 14 }}>
+                  <strong style={{ flexShrink: 0 }}>Maybe</strong>
+                  <span style={{ fontFamily: "ui-monospace, monospace", textAlign: "right" }}>5 to 19 strong results</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 15px", borderRadius: 11, background: "var(--pop-rethink-bg)", border: "1px solid var(--pop-rethink-border)", color: "#fca5a5", fontSize: 14 }}>
-                  <strong>Rethink</strong>
-                  <span style={{ fontFamily: "ui-monospace, monospace" }}>Fewer than 5 strong results</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "12px 15px", borderRadius: 11, background: "var(--pop-rethink-bg)", border: "1px solid var(--pop-rethink-border)", color: "#fca5a5", fontSize: 14 }}>
+                  <strong style={{ flexShrink: 0 }}>Rethink</strong>
+                  <span style={{ fontFamily: "ui-monospace, monospace", textAlign: "right" }}>Fewer than 5 strong results</span>
                 </div>
               </div>
             </div>

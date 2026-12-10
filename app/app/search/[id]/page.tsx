@@ -227,20 +227,24 @@ export default async function SearchDetailPage({
 
   if (visibleIds.length > 0) {
     const [{ data: draftsData }, { data: trackerData }] = await Promise.all([
-      supabase
-        .from("drafts")
-        .select("result_id, message")
-        .in("result_id", visibleIds),
+      search.unlocked
+        ? supabase
+            .from("drafts")
+            .select("result_id, message")
+            .in("result_id", visibleIds)
+        : Promise.resolve({ data: null }),
       supabase
         .from("tracker")
         .select("result_id, status, not_fit_reason, note, updated_at")
         .in("result_id", visibleIds),
     ]);
 
-    for (const draft of (draftsData ?? []) as Array<
-      Pick<DraftRow, "result_id" | "message">
-    >) {
-      initialDrafts[draft.result_id] = draft.message;
+    if (search.unlocked) {
+      for (const draft of (draftsData ?? []) as Array<
+        Pick<DraftRow, "result_id" | "message">
+      >) {
+        initialDrafts[draft.result_id] = draft.message;
+      }
     }
 
     for (const entry of (trackerData ?? []) as TrackerRow[]) {
