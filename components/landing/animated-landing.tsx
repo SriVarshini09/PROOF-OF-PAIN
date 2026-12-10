@@ -369,67 +369,6 @@ const STEPS = [
   },
 ] as const;
 
-const PRICING_TIERS = [
-  {
-    name: "Free check",
-    price: "$0",
-    cadence: "No credit card",
-    description:
-      "Test any product idea and see if real public pain exists before paying a cent.",
-    features: [
-      "Full Go, Maybe, or Rethink verdict",
-      "Top 3 verified public matches",
-      "Editable problem statements",
-    ],
-    cta: "Start free check",
-    href: "/app/new",
-    featured: false,
-    cardClass:
-      "border-2 border-[#161513]/20 bg-white shadow-[4px_4px_0px_#161513]",
-    ctaClass:
-      "border-2 border-[#161513] bg-white text-[#161513] hover:bg-[#FAF8F4]",
-  },
-  {
-    name: "Proof Pack",
-    price: "$29",
-    cadence: "One-time payment",
-    description:
-      "Unlock every match for one product idea, plus custom outreach drafts and tracking.",
-    features: [
-      "All matched public complaints & scores",
-      "Editable human outreach drafts",
-      "Conversation tracker & CSV/Markdown export",
-      "Weekly new-complaint alerts",
-    ],
-    cta: "Start free check",
-    href: "/app/new",
-    featured: true,
-    cardClass:
-      "border-2 border-[#E84D2B] bg-white shadow-[6px_6px_0px_#E84D2B]",
-    ctaClass:
-      "border-2 border-[#161513] bg-[#E84D2B] text-white shadow-[3px_3px_0px_#161513] hover:bg-[#D44020]",
-  },
-  {
-    name: "3 Packs",
-    price: "$69",
-    cadence: "One-time · Save $18",
-    description:
-      "For studios and founders validating multiple angles or products side by side.",
-    features: [
-      "3 full Proof Pack unlocks ($23 each)",
-      "Never expires — use credits anytime",
-      "All drafts, exports, and reply analytics",
-    ],
-    cta: "Start free check",
-    href: "/app/new",
-    featured: false,
-    cardClass:
-      "border-2 border-[#161513] bg-[#FEF9C3] shadow-[4px_4px_0px_#161513]",
-    ctaClass:
-      "border-2 border-[#161513] bg-[#161513] text-[#FAF8F4] hover:bg-[#2E2C29]",
-  },
-] as const;
-
 export function AnimatedLanding() {
   const router = useRouter();
   const [heroUrl, setHeroUrl] = useState("");
@@ -458,10 +397,10 @@ export function AnimatedLanding() {
     event.preventDefault();
     const trimmed = heroUrl.trim();
     if (trimmed) {
-      router.push(`/app/new?url=${encodeURIComponent(trimmed)}`);
+      router.push(`/demo?url=${encodeURIComponent(trimmed)}`);
       return;
     }
-    router.push("/app/new");
+    router.push("/demo");
   }
 
   function handleToggleSent(id: string) {
@@ -519,27 +458,15 @@ export function AnimatedLanding() {
               >
                 Honest verdict
               </a>
-              <a
-                href="#pricing"
-                className="transition-colors hover:text-[#161513]"
-              >
-                Pricing
-              </a>
             </nav>
 
             <div className="flex items-center gap-2.5">
-              <Link
-                href="/login"
-                className="hidden rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#57534E] transition-colors hover:bg-[#EFECE5] hover:text-[#161513] sm:inline-flex"
-              >
-                Sign in
-              </Link>
               <motion.div whileTap={{ scale: 0.97 }}>
                 <Link
-                  href="/app/new"
+                  href="/demo"
                   className="inline-flex items-center justify-center rounded-lg border-2 border-[#161513] bg-[#E84D2B] px-3.5 py-2 text-sm font-semibold text-white shadow-[3px_3px_0px_#161513] transition-colors hover:bg-[#D44020]"
                 >
-                  Start free check
+                  Try live demo
                 </Link>
               </motion.div>
             </div>
@@ -606,19 +533,10 @@ export function AnimatedLanding() {
 
               <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-[#57534E]">
                 <Link
-                  href="/app/new"
-                  className="underline decoration-[#161513]/30 underline-offset-4 transition-colors hover:text-[#161513] hover:decoration-[#161513]"
-                >
-                  Start free check
-                </Link>
-                <span aria-hidden="true" className="text-[#161513]/25">
-                  &middot;
-                </span>
-                <Link
                   href="/demo"
                   className="underline decoration-[#161513]/30 underline-offset-4 transition-colors hover:text-[#161513] hover:decoration-[#161513]"
                 >
-                  Try live demo
+                  Explore interactive report
                 </Link>
               </div>
 
@@ -633,7 +551,7 @@ export function AnimatedLanding() {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[#D97706]" />
-                  One-time packs, no subscription
+                  Drafts only — never auto-sent
                 </span>
               </div>
             </motion.div>
@@ -1057,117 +975,20 @@ export function AnimatedLanding() {
             </div>
           </section>
 
-          <section
-            id="pricing"
-            className="border-t border-[#161513]/12 bg-white py-16 sm:py-24"
-          >
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={SPRING_SOFT}
-                className="max-w-2xl"
-              >
-                <span className="inline-flex items-center rounded-full border border-[#161513] bg-[#DCFCE7] px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-[#161513]">
-                  Simple pricing
-                </span>
-                <h2 className="mt-4 font-serif text-3xl font-semibold tracking-tight text-[#161513] sm:text-4xl">
-                  Pay only when you find an idea worth unlocking.
-                </h2>
-                <p className="mt-3 text-base text-[#57534E]">
-                  No recurring subscriptions. Run a free check first, then unlock
-                  full proof and outreach drafts with a one-time pack.
-                </p>
-              </motion.div>
-
-              <div className="mt-10 grid gap-6 lg:grid-cols-3">
-                {PRICING_TIERS.map((tier, index) => (
-                  <motion.div
-                    key={tier.name}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{ ...SPRING_SOFT, delay: index * 0.08 }}
-                    whileHover={{ y: -4 }}
-                    className={`relative flex flex-col justify-between rounded-2xl p-6 ${tier.cardClass}`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-serif text-2xl font-semibold text-[#161513]">
-                          {tier.name}
-                        </h3>
-                        {tier.featured ? (
-                          <span className="rounded-md bg-[#E84D2B] px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase text-white">
-                            Popular
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-4 flex items-baseline gap-2">
-                        <span className="font-mono text-4xl font-bold tracking-tight text-[#161513]">
-                          {tier.price}
-                        </span>
-                        <span className="font-mono text-xs font-medium text-[#57534E]">
-                          {tier.cadence}
-                        </span>
-                      </div>
-
-                      <p className="mt-3 text-sm leading-relaxed text-[#57534E]">
-                        {tier.description}
-                      </p>
-
-                      <ul className="mt-6 space-y-2.5 text-sm text-[#161513]">
-                        {tier.features.map((feature) => (
-                          <li key={feature} className="flex items-start gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#15803D] font-mono text-[10px] font-bold text-white"
-                            >
-                              ✓
-                            </span>
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <motion.div whileTap={{ scale: 0.98 }} className="mt-8">
-                      <Link
-                        href={tier.href}
-                        className={`inline-flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${tier.ctaClass}`}
-                      >
-                        {tier.cta}
-                      </Link>
-                    </motion.div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="bg-[#FAF8F4] py-16">
+          <section className="border-t border-[#161513]/12 bg-[#FAF8F4] py-16">
             <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
               <h2 className="font-serif text-3xl font-semibold tracking-tight text-[#161513] sm:text-4xl">
                 Check your idea against real public pain today.
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-base text-[#57534E]">
-                See your honest verdict and top 3 matches for free, or explore a
-                complete report in the interactive demo.
+                Explore a complete Proof of Pain report with real filters,
+                outreach drafts, and weekly conversation tracking.
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
                 <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
                   <Link
-                    href="/app/new"
-                    className="inline-flex items-center justify-center rounded-xl border-2 border-[#161513] bg-[#E84D2B] px-6 py-3 text-sm font-semibold text-white shadow-[4px_4px_0px_#161513] transition-colors hover:bg-[#D44020]"
-                  >
-                    Start free check
-                  </Link>
-                </motion.div>
-                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                  <Link
                     href="/demo"
-                    className="inline-flex items-center justify-center rounded-xl border-2 border-[#161513] bg-white px-6 py-3 text-sm font-semibold text-[#161513] shadow-[4px_4px_0px_#161513] transition-colors hover:bg-[#DBEAFE]"
+                    className="inline-flex items-center justify-center rounded-xl border-2 border-[#161513] bg-[#E84D2B] px-6 py-3 text-sm font-semibold text-white shadow-[4px_4px_0px_#161513] transition-colors hover:bg-[#D44020]"
                   >
                     Try live demo
                   </Link>

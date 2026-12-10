@@ -27,16 +27,10 @@ export function PublicHeader() {
             Try live demo
           </Link>
           <Link
-            href="/login"
-            className="hidden whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#57534E] transition-colors hover:bg-[#EFECE5] hover:text-[#161513] sm:inline-flex"
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/app/new"
+            href="/demo"
             className="inline-flex shrink-0 whitespace-nowrap items-center justify-center rounded-lg border-2 border-[#161513] bg-[#E84D2B] px-3.5 py-2 text-sm font-semibold text-white shadow-[3px_3px_0px_#161513] transition-all hover:-translate-y-0.5 hover:bg-[#D44020] active:translate-y-0 active:shadow-[1px_1px_0px_#161513]"
           >
-            Start free check
+            Try live demo
           </Link>
         </nav>
       </div>

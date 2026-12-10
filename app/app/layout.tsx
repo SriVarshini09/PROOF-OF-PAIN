@@ -60,19 +60,10 @@ export default async function AppLayout({
               <Link href="/app/tracker" className="hover:text-gray-900">
                 Tracker
               </Link>
-              <Link href="/app/buy" className="hover:text-gray-900">
-                Buy credits
-              </Link>
             </nav>
           </div>
 
-          <div className="flex items-center gap-3 text-sm">
-            <Link
-              href="/app/buy"
-              className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-800 hover:bg-gray-200"
-            >
-              {creditBalance} {creditBalance === 1 ? "credit" : "credits"}
-            </Link>
+          <div className="flex items-center gap-3 text-sm" data-credits={creditBalance}>
             <form action="/auth/signout" method="post">
               <button
                 type="submit"
