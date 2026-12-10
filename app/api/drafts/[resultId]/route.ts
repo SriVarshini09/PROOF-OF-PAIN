@@ -76,7 +76,7 @@ export async function PATCH(
 
   const { data: searchRow, error: searchError } = await supabase
     .from("searches")
-    .select("id")
+    .select("id, unlocked")
     .eq("id", resultRow.search_id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -91,6 +91,13 @@ export async function PATCH(
 
   if (!searchRow) {
     return NextResponse.json({ error: "Result not found." }, { status: 404 });
+  }
+
+  if (!searchRow.unlocked) {
+    return NextResponse.json(
+      { error: "Unlock this search before editing drafts." },
+      { status: 403 }
+    );
   }
 
   const { error: upsertError } = await supabase.from("drafts").upsert(
