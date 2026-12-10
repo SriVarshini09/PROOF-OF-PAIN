@@ -31,6 +31,7 @@ export interface SearchRow {
   last_alert_checked_at?: string | null;
   last_alert_new_count?: number;
   voice_sample?: string | null;
+  share_token?: string | null;
   created_at: string;
 }
 

@@ -13,6 +13,7 @@ import {
 import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
 import { CallPrepCard } from "@/components/call-prep-card";
 import { FounderVoicePanel } from "@/components/founder-voice-panel";
+import { ShareVerdictPanel } from "@/components/share-verdict-panel";
 import { VocCopyAndExport } from "@/components/voc-copy-and-export";
 import { WeeklyAlertToggle } from "@/components/weekly-alert-toggle";
 import { WhatWorkedSection } from "@/components/what-worked-section";
@@ -43,6 +44,7 @@ export interface SearchResultsViewProps {
   lastAlertCheckedAt?: string | null;
   lastAlertNewCount?: number;
   initialVoiceSample?: string | null;
+  initialShareToken?: string | null;
 }
 
 type SourceFilter = "all" | Source;
@@ -79,6 +81,7 @@ export function SearchResultsView({
   lastAlertCheckedAt = null,
   lastAlertNewCount = 0,
   initialVoiceSample = null,
+  initialShareToken = null,
 }: SearchResultsViewProps) {
   const router = useRouter();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -403,6 +406,11 @@ export function SearchResultsView({
           </Link>
         </div>
       )}
+
+      <ShareVerdictPanel
+        searchId={searchId}
+        initialShareToken={initialShareToken}
+      />
 
       {unlocked ? (
         <FounderVoicePanel
