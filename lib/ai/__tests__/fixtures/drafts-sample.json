@@ -1,0 +1,14 @@
+{
+  "id": "msg_01DraftsFixtureSample",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"drafts\":[{\"result_id\":\"res-1\",\"message\":\"Hi Alex, I saw your Hacker News post about losing 12 hours every week reconciling Stripe payouts at Acme Logistics. I built a small tool that matches Stripe payouts against your accounting ledger automatically and flags any fee mismatches. Would you be open to a quick 10-minute call next week to see if it fits your workflow?\"},{\"result_id\":\"res-2\",\"message\":\"Hi Sam, I read your GitHub issue about spending the weekend fixing broken CSV exports from Stripe. I made a lightweight reconciler that pulls payout line items straight into clean ledger entries without manual CSV cleanup. Would you like to try it on one month of exports and tell me what breaks?\"},{\"result_id\":\"res-3\",\"message\":\"Hi Jordan, I saw your comment about manually checking Stripe fees and payout batches every single Friday afternoon with spreadsheets and custom scripts that keep breaking whenever refunds or disputes land in the same settlement window. I built a tool that automatically reconciles every Stripe payout, refund, dispute, and fee directly into your accounting system so finance teams stop wasting hours on spreadsheet cleanup every week. It takes about five minutes to connect in read-only mode and gives you a clean reconciliation report right away. Would you be open to a quick 10-minute call or trying it on a recent payout batch?\"}]}"
+    }
+  ]
+}
