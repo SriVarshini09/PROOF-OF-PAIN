@@ -1,0 +1,23 @@
+{
+  "id": "msg_01ProblemsSuccessFixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "Analyzing the product description to extract customer-voiced problems.",
+      "signature": "sig_fixture_01"
+    },
+    {
+      "type": "text",
+      "text": "{\"statements\":[{\"text\":\"Small shops lose orders because WhatsApp messages get buried.\",\"search_phrases\":[\"whatsapp orders getting lost\",\"track customer orders whatsapp\",\"buried whatsapp messages orders\",\"manage shop orders whatsapp\"]},{\"text\":\"Bakery owners forget custom pickup dates when orders are scattered across chats.\",\"search_phrases\":[\"forget bakery pickup dates\",\"custom cake order tracker\",\"missed customer pickup order\"]},{\"text\":\"Staff double-book or miss special requests because only one phone has the chat history.\",\"search_phrases\":[\"shared whatsapp business orders\",\"multiple staff whatsapp orders\",\"missed special request order\",\"whatsapp order spreadsheet\"]}]}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 412,
+    "output_tokens": 285
+  }
+}
