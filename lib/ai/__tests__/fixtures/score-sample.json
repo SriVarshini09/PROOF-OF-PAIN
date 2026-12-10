@@ -1,0 +1,14 @@
+{
+  "id": "msg_01ScoreFixtureSample",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"scores\":[{\"candidate_index\":0,\"is_match\":true,\"pain_score\":5,\"who\":\"company\",\"company_name\":\"Acme Logistics\",\"problem_statement_id\":\"ps-1\",\"quote\":\"losing 12 hours every week reconciling Stripe payouts\",\"reason\":\"Acme Logistics is actively losing engineering time every week on manual Stripe payout reconciliation.\"},{\"candidate_index\":1,\"is_match\":true,\"pain_score\":4,\"who\":\"person\",\"company_name\":null,\"problem_statement_id\":\"ps-1\",\"quote\":\"spent all weekend fixing broken CSV exports\",\"reason\":\"The founder is clearly frustrated after spending a weekend manually repairing CSV exports.\"},{\"candidate_index\":2,\"is_match\":true,\"pain_score\":5,\"who\":\"person\",\"company_name\":null,\"problem_statement_id\":\"ps-1\",\"quote\":\"this fabricated quote does not appear in the post\",\"reason\":\"Simulated hallucinated quote that must be rejected by quote verification.\"},{\"candidate_index\":3,\"is_match\":true,\"pain_score\":4,\"who\":\"person\",\"company_name\":null,\"problem_statement_id\":\"ps-1\",\"quote\":\"   \",\"reason\":\"Empty quote must force is_match to false.\"},{\"candidate_index\":4,\"is_match\":false,\"pain_score\":1,\"who\":\"person\",\"company_name\":null,\"problem_statement_id\":null,\"quote\":\"\",\"reason\":\"Only mentions Stripe in passing without describing reconciliation pain.\"}]}"
+    }
+  ]
+}
