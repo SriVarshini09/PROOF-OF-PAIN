@@ -25,11 +25,12 @@ Proof of Pain checks whether real people publicly complain about the problem you
 
 ## Environment Variables
 
-All 16 environment variables are listed in `.env.example`:
+All environment variables are listed in `.env.example`:
 
 | Variable | Purpose |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Claude API key (`claude-opus-5-5`) |
+| `ANTHROPIC_API_KEY` | Claude API key |
+| `ANTHROPIC_MODEL` | Optional Claude model override (defaults to `claude-haiku-5-5`) |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (Stripe webhook and Inngest background jobs) |

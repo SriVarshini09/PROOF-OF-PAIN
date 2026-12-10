@@ -11,6 +11,7 @@ import {
   normalizeProductUrl,
   PROBLEM_MODEL,
   SERVER_SIDE_FALLBACK_BETA,
+  stripHtmlToText,
 } from "../problems";
 
 const FIXTURES_DIR = path.join(import.meta.dirname, "fixtures");
@@ -42,7 +43,7 @@ afterEach(() => {
 });
 
 describe("generateProblemStatements", () => {
-  it("returns 3 to 5 problem statements with 3 to 6 phrases and sends required Claude Opus 5.5 options", async () => {
+  it("returns 3 to 5 problem statements with 3 to 6 phrases and sends required Claude Haiku 5.5 options", async () => {
     const fixture = loadJsonFixture("claude-problems-success.json");
     const { client, create } = createMockClient(fixture);
 
@@ -66,11 +67,12 @@ describe("generateProblemStatements", () => {
     expect(create).toHaveBeenCalledTimes(1);
     const callArgs = create.mock.calls[0][0] as Record<string, unknown>;
     expect(callArgs.model).toBe(PROBLEM_MODEL);
+    expect(callArgs.model).toBe("claude-haiku-5-5");
     expect(callArgs.betas).toEqual([SERVER_SIDE_FALLBACK_BETA]);
     expect(callArgs.fallbacks).toBe("default");
     expect(callArgs.thinking).toEqual({ type: "adaptive" });
     expect(callArgs.output_config).toMatchObject({
-      effort: "high",
+      effort: "low",
       format: {
         type: "json_schema",
       },
@@ -239,8 +241,37 @@ describe("fetchWebsiteText", () => {
     expect(text).toContain("Small bakeries & florists");
     expect(text).not.toContain("ignore this script");
     expect(text).not.toContain("color: #111");
+    expect(text).toContain("don't want lost chats");
+    expect(text).not.toContain("&#x27;");
+    expect(text).not.toContain("Pricing");
+    expect(text).not.toContain("Copyright 2026");
     expect(text).not.toContain("Enable JavaScript");
     expect(text).not.toContain("hidden comment");
+  });
+
+  it("decodes numeric and hex entities, strips nav/header/footer, and prepends title + meta descriptions", () => {
+    const html = `<!doctype html>
+      <html>
+        <head>
+          <title>Acme&#x27;s Billing App</title>
+          <meta name="description" content="Stop chasing clients&#39; late invoices." />
+          <meta property="og:description" content="Automated invoice reminders for agencies." />
+        </head>
+        <body>
+          <header><a href="/">Home</a><nav>Docs Pricing Login</nav></header>
+          <main><p>We&#x27;ve helped teams cut unpaid invoices by 50&#37;.</p></main>
+          <footer>All rights reserved &#xA9; 2026</footer>
+        </body>
+      </html>`;
+
+    const text = stripHtmlToText(html);
+
+    expect(text.startsWith("Acme's Billing App Stop chasing clients' late invoices. Automated invoice reminders for agencies.")).toBe(true);
+    expect(text).toContain("We've helped teams cut unpaid invoices by 50%.");
+    expect(text).not.toContain("&#x27;");
+    expect(text).not.toContain("&#39;");
+    expect(text).not.toContain("Docs Pricing Login");
+    expect(text).not.toContain("All rights reserved");
   });
 
   it("caps extracted website text to MAX_WEBSITE_TEXT_LENGTH characters", async () => {

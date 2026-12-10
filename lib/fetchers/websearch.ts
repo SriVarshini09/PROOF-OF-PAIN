@@ -4,6 +4,7 @@ import type {
   BetaMessage,
   BetaWebSearchTool20260318,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { DEFAULT_CLAUDE_MODEL, getClaudeModel } from "@/lib/ai/model";
 import {
   isFetcherEnabled,
   trimCandidateText,
@@ -18,9 +19,9 @@ export const BLOCKED_DOMAINS = [
   "twitter.com",
 ] as const;
 
-export const WEB_SEARCH_MODEL = "claude-opus-5-5";
+export const WEB_SEARCH_MODEL = DEFAULT_CLAUDE_MODEL;
 export const SERVER_SIDE_FALLBACK_BETA = "server-side-fallback-2026-07-01";
-export const WEB_SEARCH_MAX_USES = 5;
+export const WEB_SEARCH_MAX_USES = 2;
 
 export const WEB_SEARCH_OUTPUT_SCHEMA: Record<string, unknown> = {
   type: "object",
@@ -205,7 +206,7 @@ export function createWebSearchFetcher(
         let response: BetaMessage;
         try {
           response = await client.beta.messages.create({
-            model: WEB_SEARCH_MODEL,
+            model: getClaudeModel(getEnv()),
             max_tokens: 4096,
             betas: [SERVER_SIDE_FALLBACK_BETA],
             fallbacks: "default",

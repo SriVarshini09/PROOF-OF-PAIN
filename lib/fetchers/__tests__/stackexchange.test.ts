@@ -3,6 +3,7 @@ import sampleResponse from "./fixtures/stackexchange-sample.json";
 import {
   createStackExchangeFetcher,
   decodeHtmlEntities,
+  extractFallbackKeywords,
   STACKEXCHANGE_SITES,
   stackExchangeFetcher,
   stripHtml,
@@ -69,7 +70,7 @@ describe("stackExchangeFetcher", () => {
       env: { STACKEXCHANGE_KEY: "test-se-key-123" },
     });
 
-    const results = await fetcher.search(["stripe webhook retry"], sinceDays);
+    const results = await fetcher.search(["stripe webhook"], sinceDays);
 
     expect(fetchImpl).toHaveBeenCalledTimes(4);
     expect(requestedUrls.map((u) => u.searchParams.get("site"))).toEqual([
@@ -80,11 +81,11 @@ describe("stackExchangeFetcher", () => {
       expect(url.origin + url.pathname).toBe(
         "https://api.stackexchange.com/2.3/search/advanced"
       );
-      expect(url.searchParams.get("q")).toBe("stripe webhook retry");
+      expect(url.searchParams.get("q")).toBe("stripe webhook");
       expect(url.searchParams.get("fromdate")).toBe(String(expectedFromDate));
       expect(url.searchParams.get("pagesize")).toBe("20");
       expect(url.searchParams.get("order")).toBe("desc");
-      expect(url.searchParams.get("sort")).toBe("creation");
+      expect(url.searchParams.get("sort")).toBe("relevance");
       expect(url.searchParams.get("filter")).toBe("withbody");
       expect(url.searchParams.get("key")).toBe("test-se-key-123");
     }
@@ -259,6 +260,59 @@ describe("stackExchangeFetcher", () => {
 
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(sleepMs).not.toHaveBeenCalled();
+    expect(results).toHaveLength(2);
+  });
+
+  it("runs a single 2-keyword fallback search when a 3+ word query returns 0 items on a site", async () => {
+    expect(extractFallbackKeywords("stripe webhook")).toBeNull();
+    expect(
+      extractFallbackKeywords("how to fix slow postgres query in production")
+    ).toBe("postgres production");
+
+    const requestedQueries: Array<{ site: string | null; q: string | null }> =
+      [];
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(typeof input === "string" ? input : input.toString());
+      const site = url.searchParams.get("site");
+      const q = url.searchParams.get("q");
+      requestedQueries.push({ site, q });
+
+      if (site === "stackoverflow" && q === "postgres production") {
+        return makeJsonResponse({
+          items: [sampleResponse.items[0]],
+          quota_remaining: 9900,
+        });
+      }
+      if (site === "superuser" && q === "how to fix slow postgres query in production") {
+        return makeJsonResponse({
+          items: [sampleResponse.items[1]],
+          quota_remaining: 9899,
+        });
+      }
+      return makeJsonResponse({ items: [], quota_remaining: 9898 });
+    });
+
+    const fetcher = createStackExchangeFetcher({
+      fetchImpl,
+      sleepMs: vi.fn(async () => {}),
+      env: {},
+    });
+
+    const results = await fetcher.search(
+      ["how to fix slow postgres query in production"],
+      30
+    );
+
+    // stackoverflow (0 -> fallback), superuser (1 -> no fallback), webapps (0 -> fallback), softwarerecs (0 -> fallback) = 7 calls
+    expect(requestedQueries).toEqual([
+      { site: "stackoverflow", q: "how to fix slow postgres query in production" },
+      { site: "stackoverflow", q: "postgres production" },
+      { site: "superuser", q: "how to fix slow postgres query in production" },
+      { site: "webapps", q: "how to fix slow postgres query in production" },
+      { site: "webapps", q: "postgres production" },
+      { site: "softwarerecs", q: "how to fix slow postgres query in production" },
+      { site: "softwarerecs", q: "postgres production" },
+    ]);
     expect(results).toHaveLength(2);
   });
 

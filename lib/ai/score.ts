@@ -2,8 +2,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { WhoAffected } from "@/lib/db/types";
 import type { Candidate } from "@/lib/fetchers/types";
+import { DEFAULT_CLAUDE_MODEL, getClaudeModel } from "./model";
 
-export const SCORE_MODEL = "claude-opus-5-5" as const;
+export const SCORE_MODEL = DEFAULT_CLAUDE_MODEL;
 export const SCORE_BATCH_SIZE = 20;
 export const SCORE_MAX_TOKENS = 16384;
 export const SERVER_SIDE_FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
@@ -194,12 +195,18 @@ export async function scoreCandidates(
 
     try {
       const stream = client.beta.messages.stream({
-        model: SCORE_MODEL,
+        model: getClaudeModel(),
         max_tokens: SCORE_MAX_TOKENS,
         betas: [SERVER_SIDE_FALLBACK_BETA],
         fallbacks: "default",
         thinking: { type: "adaptive" },
-        system: SYSTEM_PROMPT,
+        system: [
+          {
+            type: "text",
+            text: SYSTEM_PROMPT,
+            cache_control: { type: "ephemeral" },
+          },
+        ],
         messages: [
           {
             role: "user",
@@ -207,7 +214,7 @@ export async function scoreCandidates(
           },
         ],
         output_config: {
-          effort: "medium",
+          effort: "low",
           format: {
             type: "json_schema",
             schema: SCORE_RESPONSE_JSON_SCHEMA,
