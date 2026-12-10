@@ -27,6 +27,9 @@ export interface SearchRow {
   verdict: Verdict | null;
   strong_count: number;
   unlocked: boolean;
+  weekly_alert_enabled?: boolean;
+  last_alert_checked_at?: string | null;
+  last_alert_new_count?: number;
   created_at: string;
 }
 

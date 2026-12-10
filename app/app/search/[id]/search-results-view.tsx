@@ -12,6 +12,7 @@ import {
 } from "@/components/tracker-controls";
 import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
 import { VocCopyAndExport } from "@/components/voc-copy-and-export";
+import { WeeklyAlertToggle } from "@/components/weekly-alert-toggle";
 import { WhatWorkedSection } from "@/components/what-worked-section";
 import type { Verdict } from "@/lib/db/types";
 import type { ExportableProofRow } from "@/lib/export/format";
@@ -36,6 +37,9 @@ export interface SearchResultsViewProps {
   initialDrafts: Record<string, string>;
   initialTracker: Record<string, TrackerControlsEntry>;
   problemStatements: Array<{ id: string; text: string }>;
+  initialWeeklyAlertEnabled?: boolean;
+  lastAlertCheckedAt?: string | null;
+  lastAlertNewCount?: number;
 }
 
 type SourceFilter = "all" | Source;
@@ -68,6 +72,9 @@ export function SearchResultsView({
   initialDrafts,
   initialTracker,
   problemStatements,
+  initialWeeklyAlertEnabled = false,
+  lastAlertCheckedAt = null,
+  lastAlertNewCount = 0,
 }: SearchResultsViewProps) {
   const router = useRouter();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -387,6 +394,15 @@ export function SearchResultsView({
           </Link>
         </div>
       )}
+
+      {unlocked ? (
+        <WeeklyAlertToggle
+          searchId={searchId}
+          initialEnabled={initialWeeklyAlertEnabled}
+          lastCheckedAt={lastAlertCheckedAt}
+          lastNewCount={lastAlertNewCount}
+        />
+      ) : null}
 
       {unlocked && results.length > 0 ? (
         <VocCopyAndExport
