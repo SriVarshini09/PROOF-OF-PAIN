@@ -92,6 +92,38 @@ export async function POST(
     return NextResponse.json({ error: firstIssue }, { status: 400 });
   }
 
+  const { data: claimedSearch, error: claimError } = await supabase
+    .from("searches")
+    .update({ status: "running" })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("status", "draft")
+    .select("id")
+    .maybeSingle();
+
+  if (claimError) {
+    console.error("[api/searches/start] Failed to update search status:", claimError);
+    return NextResponse.json(
+      { error: "Could not start the search. Try again." },
+      { status: 500 }
+    );
+  }
+
+  if (!claimedSearch) {
+    return NextResponse.json(
+      { error: "This search has already started." },
+      { status: 409 }
+    );
+  }
+
+  const revertToDraft = async () => {
+    await supabase
+      .from("searches")
+      .update({ status: "draft" })
+      .eq("id", id)
+      .eq("user_id", user.id);
+  };
+
   const { error: deleteError } = await supabase
     .from("problem_statements")
     .delete()
@@ -99,6 +131,7 @@ export async function POST(
 
   if (deleteError) {
     console.error("[api/searches/start] Failed to replace statements:", deleteError);
+    await revertToDraft();
     return NextResponse.json(
       { error: "Could not save your problem statements. Try again." },
       { status: 500 }
@@ -118,22 +151,9 @@ export async function POST(
 
   if (insertError) {
     console.error("[api/searches/start] Failed to save statements:", insertError);
+    await revertToDraft();
     return NextResponse.json(
       { error: "Could not save your problem statements. Try again." },
-      { status: 500 }
-    );
-  }
-
-  const { error: updateError } = await supabase
-    .from("searches")
-    .update({ status: "running" })
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  if (updateError) {
-    console.error("[api/searches/start] Failed to update search status:", updateError);
-    return NextResponse.json(
-      { error: "Could not start the search. Try again." },
       { status: 500 }
     );
   }

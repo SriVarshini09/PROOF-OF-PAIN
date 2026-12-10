@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   InsufficientCreditsError,
   PACKS,
+  SearchNotFoundError,
   getCreditBalance,
   recordStripePurchase,
+  unlockSearch,
   useCredit,
 } from "@/lib/payments/credits";
 import {
@@ -286,5 +290,78 @@ describe("handleStripeWebhookEvent", () => {
 
     expect(result).toEqual({ handled: false, applied: false });
     expect(recordPurchase).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("unlockSearch", () => {
+  it("atomically unlocks a search and returns the updated balance", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ unlocked: true, balance: 2, already_unlocked: false }],
+      error: null,
+    });
+    const supabaseAdmin = { rpc } as unknown as SupabaseClient;
+
+    const result = await unlockSearch("user-1", "search-1", supabaseAdmin);
+
+    expect(result).toEqual({
+      unlocked: true,
+      balance: 2,
+      alreadyUnlocked: false,
+    });
+    expect(rpc).toHaveBeenCalledWith("unlock_search", {
+      p_user_id: "user-1",
+      p_search_id: "search-1",
+    });
+  });
+
+  it("is idempotent when the search is already unlocked", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ unlocked: true, balance: 2, already_unlocked: true }],
+      error: null,
+    });
+    const supabaseAdmin = { rpc } as unknown as SupabaseClient;
+
+    const result = await unlockSearch("user-1", "search-1", supabaseAdmin);
+
+    expect(result).toEqual({
+      unlocked: true,
+      balance: 2,
+      alreadyUnlocked: true,
+    });
+  });
+
+  it("throws InsufficientCreditsError when balance is 0", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { message: "INSUFFICIENT_CREDITS" },
+    });
+    const supabaseAdmin = { rpc } as unknown as SupabaseClient;
+
+    await expect(
+      unlockSearch("user-empty", "search-1", supabaseAdmin)
+    ).rejects.toBeInstanceOf(InsufficientCreditsError);
+  });
+
+  it("throws SearchNotFoundError when search does not belong to user", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { message: "SEARCH_NOT_FOUND" },
+    });
+    const supabaseAdmin = { rpc } as unknown as SupabaseClient;
+
+    await expect(
+      unlockSearch("user-1", "search-missing", supabaseAdmin)
+    ).rejects.toBeInstanceOf(SearchNotFoundError);
+  });
+});
+
+describe("supabase migrations", () => {
+  it("have unique numeric prefixes with no collisions", () => {
+    const migrationsDir = join(process.cwd(), "supabase", "migrations");
+    const files = readdirSync(migrationsDir).filter((f) => f.endsWith(".sql"));
+    const prefixes = files.map((f) => f.split("_")[0]);
+    expect(files.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
   });
 });

@@ -43,6 +43,56 @@ export class InsufficientCreditsError extends Error {
   }
 }
 
+export class SearchNotFoundError extends Error {
+  constructor(message = "Search not found.") {
+    super(message);
+    this.name = "SearchNotFoundError";
+  }
+}
+
+export interface UnlockSearchResult {
+  unlocked: boolean;
+  balance: number;
+  alreadyUnlocked: boolean;
+}
+
+export async function unlockSearch(
+  userId: string,
+  searchId: string,
+  supabaseAdmin?: ReturnType<typeof createAdminClient>
+): Promise<UnlockSearchResult> {
+  const client = supabaseAdmin ?? createAdminClient();
+  const { data, error } = await client.rpc("unlock_search", {
+    p_user_id: userId,
+    p_search_id: searchId,
+  });
+
+  if (error) {
+    if (error.message.includes("INSUFFICIENT_CREDITS")) {
+      throw new InsufficientCreditsError();
+    }
+    if (error.message.includes("SEARCH_NOT_FOUND")) {
+      throw new SearchNotFoundError();
+    }
+    throw new Error(`Failed to unlock search: ${error.message}`);
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (
+    !row ||
+    typeof row.unlocked !== "boolean" ||
+    typeof row.balance !== "number"
+  ) {
+    throw new Error("Unexpected response from unlock_search RPC");
+  }
+
+  return {
+    unlocked: row.unlocked,
+    balance: row.balance,
+    alreadyUnlocked: Boolean(row.already_unlocked),
+  };
+}
+
 export async function useCredit(
   userId: string,
   supabaseAdmin?: ReturnType<typeof createAdminClient>

@@ -101,8 +101,12 @@ export async function generateCallPrep(
     messages: [{ role: "user", content: buildCallPrepPrompt(input) }],
   });
 
-  if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
-    console.warn(`[ai/call-prep] Skipping call prep due to stop_reason=${response.stop_reason}`);
+  if (
+    response.stop_reason === "refusal" ||
+    response.stop_reason === "max_tokens" ||
+    response.stop_reason !== "end_turn"
+  ) {
+    console.warn(`[ai/call-prep] Skipping call prep due to stop_reason=${String(response.stop_reason)}`);
     return null;
   }
 

@@ -53,18 +53,34 @@ export async function POST(
   }
 
   let voiceSampleOverride: string | null | undefined;
-  try {
-    const rawBody = (await request.json().catch(() => null)) as {
-      voiceSample?: unknown;
-    } | null;
-    if (rawBody && "voiceSample" in rawBody) {
-      voiceSampleOverride =
-        typeof rawBody.voiceSample === "string"
-          ? normalizeVoiceSample(rawBody.voiceSample)
-          : null;
+  const rawText = await request.text();
+  if (rawText.trim().length > 0) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(rawText);
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
     }
-  } catch {
-    voiceSampleOverride = undefined;
+
+    const bodyValidation = z
+      .object({
+        voiceSample: z.string().max(4000).nullable().optional(),
+      })
+      .safeParse(parsedJson);
+
+    if (!bodyValidation.success) {
+      return NextResponse.json(
+        { error: "voiceSample must be a string or null." },
+        { status: 400 }
+      );
+    }
+
+    if ("voiceSample" in bodyValidation.data) {
+      voiceSampleOverride = normalizeVoiceSample(bodyValidation.data.voiceSample);
+    }
   }
 
   const { data: searchData, error: searchError } = await supabase
@@ -104,11 +120,22 @@ export async function POST(
       : normalizeVoiceSample(search.voice_sample);
 
   if (voiceSampleOverride !== undefined) {
-    await supabase
+    const { error: voiceUpdateError } = await supabase
       .from("searches")
       .update({ voice_sample: effectiveVoiceSample })
       .eq("id", id)
       .eq("user_id", user.id);
+
+    if (voiceUpdateError) {
+      console.error(
+        "[api/searches/[id]/drafts] Failed to save voice sample:",
+        voiceUpdateError
+      );
+      return NextResponse.json(
+        { error: "Could not save your writing sample. Try again." },
+        { status: 500 }
+      );
+    }
   }
 
   const { data: resultsData, error: resultsError } = await supabase

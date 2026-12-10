@@ -109,8 +109,12 @@ export async function generateVoiceOfCustomerCopy(
     messages: [{ role: "user", content: buildCopyPrompt({ ...input, quotes: validQuotes }) }],
   });
 
-  if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
-    console.warn(`[ai/copy-builder] Skipping copy generation due to stop_reason=${response.stop_reason}`);
+  if (
+    response.stop_reason === "refusal" ||
+    response.stop_reason === "max_tokens" ||
+    response.stop_reason !== "end_turn"
+  ) {
+    console.warn(`[ai/copy-builder] Skipping copy generation due to stop_reason=${String(response.stop_reason)}`);
     return null;
   }
 
