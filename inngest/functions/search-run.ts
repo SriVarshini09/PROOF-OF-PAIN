@@ -1,7 +1,263 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { scoreCandidates } from "@/lib/ai/score";
+import { createAdminClient } from "@/lib/db/admin";
+import type { ProblemStatementRow, Verdict } from "@/lib/db/types";
+import {
+  getEnabledFetchers,
+  type Candidate,
+  type Fetcher,
+} from "@/lib/fetchers";
+import { computeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
 
 export interface SearchRunEventData {
   searchId: string;
+}
+
+export interface SearchPipelineDeps {
+  supabaseAdmin?: SupabaseClient;
+  getFetchers?: () => Fetcher[];
+  scoreCandidates?: typeof scoreCandidates;
+  now?: () => Date;
+  logger?: Pick<Console, "info" | "warn" | "error">;
+  sinceDays?: number;
+}
+
+export interface SearchPipelineResult {
+  searchId: string;
+  status: "done";
+  verdict: Verdict;
+  strongCount: number;
+  candidateCount: number;
+  scoredCount: number;
+}
+
+const DEFAULT_SINCE_DAYS = 365;
+const UPSERT_CHUNK_SIZE = 100;
+
+export function collectUniquePhrases(
+  statements: ReadonlyArray<Pick<ProblemStatementRow, "search_phrases">>
+): string[] {
+  const seen = new Set<string>();
+  const phrases: string[] = [];
+
+  for (const statement of statements) {
+    if (!Array.isArray(statement.search_phrases)) {
+      continue;
+    }
+    for (const raw of statement.search_phrases) {
+      if (typeof raw !== "string") {
+        continue;
+      }
+      const trimmed = raw.trim();
+      if (trimmed.length === 0) {
+        continue;
+      }
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      phrases.push(trimmed);
+    }
+  }
+
+  return phrases;
+}
+
+export function dedupeCandidatesByUrl(
+  candidates: ReadonlyArray<Candidate>
+): Candidate[] {
+  const seen = new Set<string>();
+  const unique: Candidate[] = [];
+
+  for (const candidate of candidates) {
+    const trimmedUrl = candidate.url.trim();
+    if (trimmedUrl.length === 0 || seen.has(trimmedUrl)) {
+      continue;
+    }
+    seen.add(trimmedUrl);
+    unique.push({
+      ...candidate,
+      url: trimmedUrl,
+    });
+  }
+
+  return unique;
+}
+
+async function markSearchFailed(
+  supabase: SupabaseClient,
+  searchId: string,
+  logger: Pick<Console, "info" | "warn" | "error">
+): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from("searches")
+      .update({ status: "failed" })
+      .eq("id", searchId);
+
+    if (error) {
+      logger.error(
+        `[search-run] Failed to mark search ${searchId} as failed:`,
+        error
+      );
+    }
+  } catch (err) {
+    logger.error(
+      `[search-run] Exception while marking search ${searchId} as failed:`,
+      err
+    );
+  }
+}
+
+export async function runSearchPipeline(
+  searchId: string,
+  deps: SearchPipelineDeps = {}
+): Promise<SearchPipelineResult> {
+  const supabase = deps.supabaseAdmin ?? createAdminClient();
+  const getFetchers = deps.getFetchers ?? (() => getEnabledFetchers());
+  const scoreFn = deps.scoreCandidates ?? scoreCandidates;
+  const now = deps.now ?? (() => new Date());
+  const logger = deps.logger ?? console;
+  const sinceDays = deps.sinceDays ?? DEFAULT_SINCE_DAYS;
+
+  try {
+    const { data: search, error: searchError } = await supabase
+      .from("searches")
+      .select("id, status")
+      .eq("id", searchId)
+      .maybeSingle();
+
+    if (searchError) {
+      throw new Error(`Failed to load search ${searchId}: ${searchError.message}`);
+    }
+
+    if (!search) {
+      throw new Error(`Search ${searchId} not found`);
+    }
+
+    const { data: statementRows, error: statementsError } = await supabase
+      .from("problem_statements")
+      .select("id, text, search_phrases")
+      .eq("search_id", searchId)
+      .eq("approved", true)
+      .order("created_at", { ascending: true });
+
+    if (statementsError) {
+      throw new Error(
+        `Failed to load problem statements for ${searchId}: ${statementsError.message}`
+      );
+    }
+
+    const approvedStatements = (statementRows ?? []) as Array<
+      Pick<ProblemStatementRow, "id" | "text" | "search_phrases">
+    >;
+
+    const phrases = collectUniquePhrases(approvedStatements);
+    const enabledFetchers = getFetchers();
+
+    const rawCandidates: Candidate[] = [];
+    if (phrases.length > 0 && enabledFetchers.length > 0) {
+      const settled = await Promise.allSettled(
+        enabledFetchers.map((fetcher) => fetcher.search(phrases, sinceDays))
+      );
+
+      settled.forEach((outcome, index) => {
+        const source = enabledFetchers[index]?.source ?? "unknown";
+        if (outcome.status === "fulfilled") {
+          rawCandidates.push(...outcome.value);
+        } else {
+          logger.error(
+            `[search-run] Fetcher "${source}" failed for search ${searchId}:`,
+            outcome.reason
+          );
+        }
+      });
+    }
+
+    const dedupedCandidates = dedupeCandidatesByUrl(rawCandidates);
+
+    const scoredResults =
+      dedupedCandidates.length > 0 && approvedStatements.length > 0
+        ? await scoreFn({
+            problemStatements: approvedStatements.map((ps) => ({
+              id: ps.id,
+              text: ps.text,
+            })),
+            candidates: dedupedCandidates,
+          })
+        : [];
+
+    if (scoredResults.length > 0) {
+      const rows = scoredResults.map((item) => ({
+        search_id: searchId,
+        problem_statement_id: item.problem_statement_id,
+        source: item.candidate.source,
+        url: item.candidate.url,
+        author_name: item.candidate.authorName,
+        author_profile_url: item.candidate.authorProfileUrl,
+        posted_at: item.candidate.postedAt,
+        title: item.candidate.title,
+        quote: item.quote,
+        is_match: item.is_match,
+        pain_score: item.pain_score,
+        who: item.who,
+        company_name: item.company_name,
+        reason: item.reason,
+      }));
+
+      for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
+        const { error: upsertError } = await supabase
+          .from("results")
+          .upsert(chunk, { onConflict: "search_id,url" });
+
+        if (upsertError) {
+          throw new Error(
+            `Failed to persist scored results for ${searchId}: ${upsertError.message}`
+          );
+        }
+      }
+    }
+
+    const { verdict, strongCount } = computeVerdict(
+      scoredResults.map((item) => ({
+        is_match: item.is_match,
+        pain_score: item.pain_score,
+        posted_at: item.candidate.postedAt,
+      })),
+      now()
+    );
+
+    const { error: updateError } = await supabase
+      .from("searches")
+      .update({
+        verdict,
+        strong_count: strongCount,
+        status: "done",
+      })
+      .eq("id", searchId);
+
+    if (updateError) {
+      throw new Error(
+        `Failed to update search ${searchId} verdict: ${updateError.message}`
+      );
+    }
+
+    return {
+      searchId,
+      status: "done",
+      verdict,
+      strongCount,
+      candidateCount: dedupedCandidates.length,
+      scoredCount: scoredResults.length,
+    };
+  } catch (error) {
+    logger.error(`[search-run] Pipeline failed for search ${searchId}:`, error);
+    await markSearchFailed(supabase, searchId, logger);
+    throw error;
+  }
 }
 
 export const searchRun = inngest.createFunction(
@@ -9,11 +265,8 @@ export const searchRun = inngest.createFunction(
     id: "search-run",
     triggers: { event: "search/run" },
   },
-  async ({ event }) => {
+  async ({ event, step }) => {
     const data = event.data as SearchRunEventData;
-    return {
-      searchId: data.searchId,
-      status: "stub",
-    };
+    return step.run("run-search-pipeline", () => runSearchPipeline(data.searchId));
   }
 );
