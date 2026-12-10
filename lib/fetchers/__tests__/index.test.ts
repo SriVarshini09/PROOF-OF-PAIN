@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getAllFetchers,
   getEnabledFetchers,
+  githubFetcher,
+  hnFetcher,
   isFetcherEnabled,
   MAX_CANDIDATE_TEXT_LENGTH,
+  stackExchangeFetcher,
   trimCandidateText,
+  webSearchFetcher,
   type Fetcher,
   type Source,
 } from "../index";
@@ -16,6 +20,10 @@ function makeStubFetcher(source: Source, isEnabled: boolean): Fetcher {
     search: async () => [],
   };
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("isFetcherEnabled", () => {
   it("defaults to true when env var is unset", () => {
@@ -64,9 +72,48 @@ describe("trimCandidateText", () => {
 });
 
 describe("fetcher registry helpers", () => {
-  it("returns empty arrays by default before fetchers are registered", () => {
-    expect(getAllFetchers()).toEqual([]);
-    expect(getEnabledFetchers()).toEqual([]);
+  it("registers all four real fetchers by default", () => {
+    const all = getAllFetchers();
+    expect(all).toEqual([
+      hnFetcher,
+      githubFetcher,
+      stackExchangeFetcher,
+      webSearchFetcher,
+    ]);
+    expect(all.map((f) => f.source)).toEqual([
+      "hn",
+      "github",
+      "stackexchange",
+      "web",
+    ]);
+  });
+
+  it("respects FETCHER_<SOURCE>_ENABLED toggles on the default registry", () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.stubEnv("GITHUB_TOKEN", "test-gh-token");
+    vi.stubEnv("FETCHER_HN_ENABLED", "true");
+    vi.stubEnv("FETCHER_GITHUB_ENABLED", "false");
+    vi.stubEnv("FETCHER_STACKEXCHANGE_ENABLED", "0");
+    vi.stubEnv("FETCHER_WEB_ENABLED", "true");
+
+    expect(getEnabledFetchers().map((f) => f.source)).toEqual(["hn", "web"]);
+
+    vi.stubEnv("FETCHER_HN_ENABLED", "0");
+    vi.stubEnv("FETCHER_GITHUB_ENABLED", "1");
+    vi.stubEnv("FETCHER_STACKEXCHANGE_ENABLED", "true");
+    vi.stubEnv("FETCHER_WEB_ENABLED", "FALSE");
+
+    expect(getEnabledFetchers().map((f) => f.source)).toEqual([
+      "github",
+      "stackexchange",
+    ]);
+
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("FETCHER_WEB_ENABLED", "true");
+    expect(getEnabledFetchers().map((f) => f.source)).toEqual([
+      "github",
+      "stackexchange",
+    ]);
   });
 
   it("returns all fetchers from a provided registry without mutating it", () => {
