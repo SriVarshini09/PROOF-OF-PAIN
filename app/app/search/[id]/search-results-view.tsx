@@ -10,6 +10,7 @@ import {
   type TrackerControlsEntry,
 } from "@/components/tracker-controls";
 import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
+import { WhatWorkedSection } from "@/components/what-worked-section";
 import type { Verdict } from "@/lib/db/types";
 import type { Source } from "@/lib/fetchers/types";
 import { formatVerdictLine, SOURCE_LABELS } from "@/lib/search-results";
@@ -31,6 +32,7 @@ export interface SearchResultsViewProps {
   creditBalance: number;
   initialDrafts: Record<string, string>;
   initialTracker: Record<string, TrackerControlsEntry>;
+  problemStatements: Array<{ id: string; text: string }>;
 }
 
 type SourceFilter = "all" | Source;
@@ -62,6 +64,7 @@ export function SearchResultsView({
   creditBalance,
   initialDrafts,
   initialTracker,
+  problemStatements,
 }: SearchResultsViewProps) {
   const router = useRouter();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -347,6 +350,15 @@ export function SearchResultsView({
           </Link>
         </div>
       )}
+
+      {results.length > 0 ? (
+        <WhatWorkedSection
+          searchId={searchId}
+          problemStatements={problemStatements}
+          results={results}
+          trackerEntries={Object.values(trackerByResultId)}
+        />
+      ) : null}
 
       {!unlocked && lockedCount > 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white p-6 text-center space-y-3">
