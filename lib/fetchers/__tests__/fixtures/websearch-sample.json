@@ -1,0 +1,51 @@
+{
+  "id": "msg_01WebSearchSample001",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "container": null,
+  "context_management": null,
+  "diagnostics": null,
+  "content": [
+    {
+      "type": "server_tool_use",
+      "id": "srvtoolu_01ABC123",
+      "name": "web_search",
+      "input": {
+        "query": "invoice reconciliation spreadsheet errors small business"
+      }
+    },
+    {
+      "type": "web_search_tool_result",
+      "tool_use_id": "srvtoolu_01ABC123",
+      "content": [
+        {
+          "type": "web_search_result",
+          "url": "https://community.indiehackers.com/post/manual-invoice-reconciliation-pain-123",
+          "title": "Still spending 6 hours a week reconciling Stripe and Xero",
+          "encrypted_content": "sample-encrypted-content",
+          "page_age": "5 days ago"
+        },
+        {
+          "type": "web_search_result",
+          "url": "https://acmeops.blog/2026/11/billing-ops-bottlenecks",
+          "title": "Why our finance team is hiring for billing reconciliation",
+          "encrypted_content": "sample-encrypted-content-2",
+          "page_age": "12 days ago"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "citations": null,
+      "text": "{\"items\":[{\"url\":\"https://community.indiehackers.com/post/manual-invoice-reconciliation-pain-123\",\"authorName\":\"maya_ops\",\"authorProfileUrl\":\"https://community.indiehackers.com/maya_ops\",\"postedAt\":\"2026-12-05T14:20:00Z\",\"title\":\"Still spending 6 hours a week reconciling Stripe and Xero\",\"quote\":\"Every Friday I export CSVs from Stripe and match them line by line in Xero because partial refunds never line up automatically.\"},{\"url\":\"https://acmeops.blog/2026/11/billing-ops-bottlenecks\",\"authorName\":null,\"authorProfileUrl\":null,\"postedAt\":\"2026-11-28\",\"title\":\"Why our finance team is hiring for billing reconciliation\",\"quote\":\"We are hiring a dedicated billing operations analyst because spreadsheet reconciliation takes two full days at month-end close.\"}]}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 1200,
+    "output_tokens": 340
+  }
+}
