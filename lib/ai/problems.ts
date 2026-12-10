@@ -5,6 +5,7 @@ export const PROBLEM_MODEL = "claude-opus-5-5" as const;
 export const SERVER_SIDE_FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 export const MAX_WEBSITE_TEXT_LENGTH = 4000;
 export const WEBSITE_FETCH_TIMEOUT_MS = 8000;
+export const MAX_COMPETITORS = 3;
 
 export interface GeneratedProblemStatement {
   text: string;
@@ -15,6 +16,27 @@ export interface GenerateProblemStatementsInput {
   productText: string;
   productUrl?: string | null;
   websiteText?: string | null;
+  competitors?: string[] | null;
+}
+
+export function normalizeCompetitors(
+  raw?: string[] | string | null
+): string[] {
+  if (!raw) return [];
+  const list = Array.isArray(raw) ? raw : raw.split(",");
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const item of list) {
+    const cleaned = item.trim().slice(0, 60);
+    const key = cleaned.toLowerCase();
+    if (!cleaned || seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+    if (result.length >= MAX_COMPETITORS) break;
+  }
+
+  return result;
 }
 
 const rawProblemStatementsSchema = z.object({
@@ -216,6 +238,15 @@ export function buildProblemPrompt(input: GenerateProblemStatementsInput): strin
 
   if (input.productUrl?.trim()) {
     parts.push("", `Product URL: ${input.productUrl.trim()}`);
+  }
+
+  const competitors = normalizeCompetitors(input.competitors);
+  if (competitors.length > 0) {
+    parts.push(
+      "",
+      `Competitors customers already use: ${competitors.join(", ")}`,
+      "Include competitor-switch problem statements and search phrases targeting people publicly complaining about or looking to replace these tools (for example: switching from <tool>, <tool> alternative, <tool> too slow or expensive)."
+    );
   }
 
   const safeWebsiteText = input.websiteText?.trim();

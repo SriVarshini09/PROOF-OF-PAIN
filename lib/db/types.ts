@@ -22,6 +22,7 @@ export interface SearchRow {
   user_id: string;
   product_text: string;
   product_url: string | null;
+  competitors?: string[];
   status: SearchStatus;
   verdict: Verdict | null;
   strong_count: number;

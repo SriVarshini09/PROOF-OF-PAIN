@@ -7,6 +7,7 @@ export function ProductInputForm() {
   const router = useRouter();
   const [productUrl, setProductUrl] = useState("");
   const [productText, setProductText] = useState("");
+  const [competitorsInput, setCompetitorsInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +31,7 @@ export function ProductInputForm() {
         body: JSON.stringify({
           productText: trimmedText,
           productUrl: productUrl.trim() || null,
+          competitors: competitorsInput.trim() || null,
         }),
       });
 
@@ -98,6 +100,29 @@ export function ProductInputForm() {
         />
         <p className="mt-1.5 text-xs text-gray-500">
           Plain words work best. No pitch language needed.
+        </p>
+      </div>
+
+      <div>
+        <label
+          htmlFor="competitors-input"
+          className="block text-sm font-medium text-gray-900"
+        >
+          Competitors people complain about (optional, up to 3)
+        </label>
+        <input
+          id="competitors-input"
+          name="competitors"
+          type="text"
+          value={competitorsInput}
+          onChange={(event) => setCompetitorsInput(event.target.value)}
+          placeholder="Example: Jira, Notion, Trello"
+          disabled={submitting}
+          className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none disabled:bg-gray-50 disabled:text-gray-500"
+        />
+        <p className="mt-1.5 text-xs text-gray-500">
+          Separate with commas. We will also look for people publicly asking to
+          switch away from these tools.
         </p>
       </div>
 

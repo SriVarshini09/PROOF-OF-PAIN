@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   fetchWebsiteText,
   generateProblemStatements,
+  normalizeCompetitors,
   normalizeProductUrl,
 } from "@/lib/ai/problems";
 import {
@@ -17,6 +18,10 @@ const createSearchSchema = z.object({
     .min(10, "Describe your product in at least a sentence or two.")
     .max(4000, "Keep your product description under 4,000 characters."),
   productUrl: z.string().trim().max(500).optional().nullable(),
+  competitors: z
+    .union([z.array(z.string().max(80)).max(10), z.string().max(300)])
+    .optional()
+    .nullable(),
 });
 
 export async function POST(request: Request) {
@@ -61,12 +66,15 @@ export async function POST(request: Request) {
     );
   }
 
+  const competitors = normalizeCompetitors(parsed.data.competitors);
+
   const { data: search, error: insertSearchError } = await supabase
     .from("searches")
     .insert({
       user_id: user.id,
       product_text: parsed.data.productText,
       product_url: normalizedUrl,
+      competitors,
       status: "draft",
     })
     .select("id")
@@ -90,6 +98,7 @@ export async function POST(request: Request) {
       productText: parsed.data.productText,
       productUrl: normalizedUrl,
       websiteText,
+      competitors,
     });
   } catch (error) {
     console.error("[api/searches] Failed to generate problem statements:", error);
