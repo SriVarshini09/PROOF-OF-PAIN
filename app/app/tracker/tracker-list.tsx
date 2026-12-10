@@ -2,18 +2,22 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ExportButtons } from "@/components/export-buttons";
+import { FollowUpBadge, FollowUpBanner } from "@/components/followup-badge";
 import {
   TrackerControls,
   type TrackerControlsEntry,
 } from "@/components/tracker-controls";
 import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
 import type { NotFitReason, TrackerStatus } from "@/lib/db/types";
+import type { ExportableProofRow } from "@/lib/export/format";
 import type { Source } from "@/lib/fetchers/types";
 import {
   formatShortDate,
   SOURCE_LABELS,
   truncateSnippet,
 } from "@/lib/search-results";
+import { countNeedsFollowUp, isNeedsFollowUp } from "@/lib/tracker/followups";
 import { computeTrackerSummary, TRACKER_STATUSES } from "@/lib/tracker/stats";
 
 export interface TrackerListItem {
@@ -51,15 +55,37 @@ const SOURCE_BADGE_STYLES: Record<Source, string> = {
 export function TrackerList({ initialItems }: TrackerListProps) {
   const [items, setItems] = useState<TrackerListItem[]>(initialItems);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [followUpOnly, setFollowUpOnly] = useState(false);
 
   const summary = useMemo(() => computeTrackerSummary(items), [items]);
+  const followUpCount = useMemo(() => countNeedsFollowUp(items), [items]);
 
   const filteredItems = useMemo(() => {
+    if (followUpOnly) {
+      return items.filter((item) => isNeedsFollowUp(item));
+    }
     if (statusFilter === "all") {
       return items;
     }
     return items.filter((item) => item.status === statusFilter);
-  }, [items, statusFilter]);
+  }, [followUpOnly, items, statusFilter]);
+
+  const exportRows = useMemo<ExportableProofRow[]>(() => {
+    return filteredItems.map((item) => ({
+      source: item.source,
+      authorName: item.author_name,
+      authorProfileUrl: item.author_profile_url,
+      companyName: item.company_name,
+      postedAt: item.posted_at,
+      painScore: item.pain_score,
+      quote: item.quote ?? item.title,
+      reason: null,
+      url: item.url,
+      trackerStatus: item.status,
+      notFitReason: item.not_fit_reason,
+      trackerNote: item.note,
+    }));
+  }, [filteredItems]);
 
   function handleEntryChange(updated: TrackerControlsEntry) {
     setItems((prev) =>
@@ -85,8 +111,14 @@ export function TrackerList({ initialItems }: TrackerListProps) {
         counts={summary.counts}
       />
 
+      <FollowUpBanner
+        count={followUpCount}
+        active={followUpOnly}
+        onToggle={() => setFollowUpOnly((prev) => !prev)}
+      />
+
       {items.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
           <div
             className="flex flex-wrap items-center gap-2"
             role="group"
@@ -94,9 +126,12 @@ export function TrackerList({ initialItems }: TrackerListProps) {
           >
             <button
               type="button"
-              onClick={() => setStatusFilter("all")}
+              onClick={() => {
+                setFollowUpOnly(false);
+                setStatusFilter("all");
+              }}
               className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                statusFilter === "all"
+                !followUpOnly && statusFilter === "all"
                   ? "bg-gray-900 text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
@@ -105,12 +140,15 @@ export function TrackerList({ initialItems }: TrackerListProps) {
             </button>
 
             {TRACKER_STATUSES.map((option) => {
-              const active = statusFilter === option.value;
+              const active = !followUpOnly && statusFilter === option.value;
               return (
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => setStatusFilter(option.value)}
+                  onClick={() => {
+                    setFollowUpOnly(false);
+                    setStatusFilter(option.value);
+                  }}
                   className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                     active
                       ? "bg-gray-900 text-white"
@@ -122,6 +160,12 @@ export function TrackerList({ initialItems }: TrackerListProps) {
               );
             })}
           </div>
+
+          <ExportButtons
+            rows={exportRows}
+            filenamePrefix="proof-of-pain-tracker"
+            meta={{ title: "Proof of Pain — Outreach Tracker" }}
+          />
         </div>
       ) : null}
 
@@ -143,11 +187,16 @@ export function TrackerList({ initialItems }: TrackerListProps) {
       ) : filteredItems.length === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center space-y-3">
           <p className="text-sm text-gray-600">
-            No tracked people with this status yet.
+            {followUpOnly
+              ? "No conversations currently need a follow-up."
+              : "No tracked people with this status yet."}
           </p>
           <button
             type="button"
-            onClick={() => setStatusFilter("all")}
+            onClick={() => {
+              setFollowUpOnly(false);
+              setStatusFilter("all");
+            }}
             className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50"
           >
             Show all
@@ -202,11 +251,17 @@ export function TrackerList({ initialItems }: TrackerListProps) {
                     ) : null}
                   </div>
 
-                  {typeof item.pain_score === "number" ? (
-                    <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
-                      Pain {item.pain_score}/5
-                    </span>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isNeedsFollowUp(item) ? (
+                      <FollowUpBadge updatedAt={item.updated_at} />
+                    ) : null}
+
+                    {typeof item.pain_score === "number" ? (
+                      <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
+                        Pain {item.pain_score}/5
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
 
                 {snippet ? (

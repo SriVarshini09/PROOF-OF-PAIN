@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { DraftPanel } from "@/components/draft-panel";
+import { ExportButtons } from "@/components/export-buttons";
 import { ProofCard, type ProofCardResult } from "@/components/proof-card";
 import {
   TrackerControls,
@@ -13,6 +14,7 @@ import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
 import { VocCopyAndExport } from "@/components/voc-copy-and-export";
 import { WhatWorkedSection } from "@/components/what-worked-section";
 import type { Verdict } from "@/lib/db/types";
+import type { ExportableProofRow } from "@/lib/export/format";
 import type { Source } from "@/lib/fetchers/types";
 import { formatVerdictLine, SOURCE_LABELS } from "@/lib/search-results";
 import { computeTrackerSummary } from "@/lib/tracker/stats";
@@ -117,6 +119,27 @@ export function SearchResultsView({
       return true;
     });
   }, [highPainOnly, results, sourceFilter]);
+
+  const exportRows = useMemo<ExportableProofRow[]>(() => {
+    return filteredResults.map((item) => {
+      const entry = trackerByResultId[item.id];
+      return {
+        source: item.source,
+        authorName: item.author_name,
+        authorProfileUrl: item.author_profile_url,
+        companyName: item.company_name,
+        postedAt: item.posted_at,
+        painScore: item.pain_score,
+        quote: item.quote,
+        reason: item.reason,
+        url: item.url,
+        draftMessage: draftsByResultId[item.id] ?? null,
+        trackerStatus: entry?.status ?? null,
+        notFitReason: entry?.not_fit_reason ?? null,
+        trackerNote: entry?.note ?? null,
+      };
+    });
+  }, [draftsByResultId, filteredResults, trackerByResultId]);
 
   function handleTrackerChange(entry: TrackerControlsEntry) {
     setTrackerByResultId((prev) => ({
@@ -282,15 +305,28 @@ export function SearchResultsView({
             })}
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700 select-none">
-            <input
-              type="checkbox"
-              checked={highPainOnly}
-              onChange={(event) => setHighPainOnly(event.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900"
-            />
-            <span>Pain 4 to 5 only</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700 select-none">
+              <input
+                type="checkbox"
+                checked={highPainOnly}
+                onChange={(event) => setHighPainOnly(event.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900"
+              />
+              <span>Pain 4 to 5 only</span>
+            </label>
+
+            {unlocked ? (
+              <ExportButtons
+                rows={exportRows}
+                filenamePrefix={`proof-of-pain-search-${searchId}`}
+                meta={{
+                  title: "Proof of Pain — Search Results",
+                  verdictLine: formatVerdictLine(verdict, strongCount),
+                }}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
 

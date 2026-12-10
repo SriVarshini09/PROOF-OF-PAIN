@@ -375,7 +375,7 @@ export function AnimatedLanding() {
             <span>Proof of Pain</span>
           </Link>
           <nav className="pop-nav-links" aria-label="Primary">
-            <a href="#demo">Live demo</a>
+            <Link href="/demo">Live demo</Link>
             <a href="#how">How it works</a>
             <a href="#verdict">Honest verdict</a>
             <a href="#pricing">Pricing</a>
@@ -443,9 +443,9 @@ export function AnimatedLanding() {
                 <Link className="pop-btn pop-btn-primary pop-btn-lg" href="/login">
                   Start free check →
                 </Link>
-                <a className="pop-btn pop-btn-secondary pop-btn-lg" href="#demo">
+                <Link className="pop-btn pop-btn-secondary pop-btn-lg" href="/demo">
                   Try live demo
-                </a>
+                </Link>
               </div>
 
               <div

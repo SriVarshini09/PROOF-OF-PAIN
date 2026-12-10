@@ -73,15 +73,26 @@ In your Supabase project under **Authentication → URL Configuration**, add you
 4. Copy the signing secret (`whsec_...`) printed by `stripe listen` into `STRIPE_WEBHOOK_SECRET` in `.env.local` and restart `pnpm dev`.
 5. Complete a test checkout from `/app/buy` (or trigger `stripe trigger checkout.session.completed`) and confirm credits are recorded idempotently in `purchases` and `credits`.
 
+## Pre-deployment Setup
+
+Before deploying to production, verify your environment variables and configuration with the preflight CLI:
+
+```bash
+pnpm check:env
+```
+
+This checks that required API keys, Supabase, Stripe, and Inngest variables are present and well-formed, and reports which data sources are enabled.
+
 ## Vercel Deployment
 
-1. Push this repository to GitHub (or your Git provider) and import it as a new project in Vercel.
-2. Set the Framework Preset to **Next.js** and install command to `pnpm install`.
-3. Add all 16 environment variables from `.env.example` in **Project Settings → Environment Variables** for Production (and Preview if desired).
-4. Deploy the project.
-5. **Inngest**: Connect the Vercel integration in Inngest (or register `https://<your-domain>/api/inngest`) and verify `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` match.
-6. **Stripe**: Create a webhook endpoint pointing to `https://<your-domain>/api/stripe/webhook` subscribed to `checkout.session.completed`, and set its signing secret as `STRIPE_WEBHOOK_SECRET` in Vercel.
-7. **Supabase**: Add `https://<your-domain>/auth/callback` to Supabase Auth redirect URLs.
+1. Run `pnpm check:env` locally against your target environment values to confirm nothing is missing.
+2. Push this repository to GitHub (or your Git provider) and import it as a new project in Vercel.
+3. Set the Framework Preset to **Next.js** and install command to `pnpm install`.
+4. Add all 16 environment variables from `.env.example` in **Project Settings → Environment Variables** for Production (and Preview if desired).
+5. Deploy the project.
+6. **Inngest**: Connect the Vercel integration in Inngest (or register `https://<your-domain>/api/inngest`) and verify `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` match.
+7. **Stripe**: Create a webhook endpoint pointing to `https://<your-domain>/api/stripe/webhook` subscribed to `checkout.session.completed`, and set its signing secret as `STRIPE_WEBHOOK_SECRET` in Vercel.
+8. **Supabase**: Add `https://<your-domain>/auth/callback` to Supabase Auth redirect URLs.
 
 ## Toggling Data Sources
 

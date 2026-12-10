@@ -16,6 +16,12 @@ export function PublicHeader() {
           className="flex items-center gap-3 sm:gap-5"
         >
           <Link
+            href="/demo"
+            className="text-sm font-medium text-gray-600 transition-colors hover:text-gray-900"
+          >
+            Try live demo
+          </Link>
+          <Link
             href="/login"
             className="text-sm font-medium text-gray-600 transition-colors hover:text-gray-900"
           >
