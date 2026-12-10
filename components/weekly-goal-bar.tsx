@@ -11,12 +11,12 @@ export interface WeeklyGoalBarProps {
 }
 
 const STATUS_BADGE_STYLES: Record<TrackerStatus, string> = {
-  new: "border-gray-200 bg-gray-100 text-gray-700",
-  sent: "border-blue-200 bg-blue-50 text-blue-800",
-  replied: "border-indigo-200 bg-indigo-50 text-indigo-800",
-  call_booked: "border-amber-200 bg-amber-50 text-amber-800",
-  paid: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  not_fit: "border-red-200 bg-red-50 text-red-800",
+  new: "border-[#161513]/20 bg-[#FAF8F4] text-[#57534E]",
+  sent: "border-[#2563EB]/40 bg-[#DBEAFE] text-[#1E40AF]",
+  replied: "border-[#15803D]/40 bg-[#DCFCE7] text-[#166534]",
+  call_booked: "border-[#D97706]/40 bg-[#FEF3C7] text-[#92400E]",
+  paid: "border-[#15803D] bg-[#15803D] text-white",
+  not_fit: "border-[#E11D48]/40 bg-[#FFE4E6] text-[#BE123C]",
 };
 
 export function WeeklyGoalBar({
@@ -34,14 +34,14 @@ export function WeeklyGoalBar({
   return (
     <section
       aria-label="Weekly conversation goal"
-      className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs space-y-4"
+      className="space-y-4 rounded-2xl border-2 border-[#161513]/15 bg-white p-5 shadow-[3px_3px_0px_#161513]"
     >
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold text-gray-900 sm:text-base">
+          <p className="text-sm font-semibold text-[#161513] sm:text-base">
             This week: {weeklyStarted} of {safeGoal} conversations started
           </p>
-          <span className="text-xs text-gray-500">
+          <span className="font-mono text-xs font-semibold text-[#57534E]">
             {goalReached
               ? "Weekly goal reached"
               : `${safeGoal - weeklyStarted} to go`}
@@ -54,11 +54,11 @@ export function WeeklyGoalBar({
           aria-valuemin={0}
           aria-valuemax={safeGoal}
           aria-label="Weekly conversations started"
-          className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100"
+          className="h-3 w-full overflow-hidden rounded-full border border-[#161513] bg-[#FAF8F4]"
         >
           <div
-            className={`h-full rounded-full transition-all duration-300 ${
-              goalReached ? "bg-emerald-600" : "bg-gray-900"
+            className={`h-full transition-all duration-300 ${
+              goalReached ? "bg-[#15803D]" : "bg-[#E84D2B]"
             }`}
             style={{ width: `${progressPercent}%` }}
           />
@@ -69,10 +69,10 @@ export function WeeklyGoalBar({
         {TRACKER_STATUSES.map((status) => (
           <span
             key={status.value}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE_STYLES[status.value]}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${STATUS_BADGE_STYLES[status.value]}`}
           >
             <span>{status.label}</span>
-            <span className="font-semibold">{counts[status.value]}</span>
+            <span className="font-bold">{counts[status.value]}</span>
           </span>
         ))}
       </div>

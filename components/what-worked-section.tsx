@@ -94,12 +94,14 @@ export function WhatWorkedSection({
   return (
     <section
       aria-label="What worked"
-      className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs space-y-5"
+      className="space-y-5 rounded-2xl border-2 border-[#161513]/15 bg-white p-5 shadow-[3px_3px_0px_#161513]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-gray-900">What worked</h2>
-          <p className="mt-0.5 text-xs text-gray-600">
+          <h2 className="font-serif text-lg font-semibold text-[#161513]">
+            What worked
+          </h2>
+          <p className="mt-0.5 text-xs text-[#57534E]">
             Track replies to see which problem statements and sources convert.
           </p>
         </div>
@@ -108,37 +110,37 @@ export function WhatWorkedSection({
           type="button"
           onClick={handleSearchAgain}
           disabled={!canCloneWinning || cloning}
-          className="rounded-lg bg-gray-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg border-2 border-[#161513] bg-[#E84D2B] px-3.5 py-2 text-xs font-semibold text-white shadow-[2px_2px_0px_#161513] transition-colors hover:bg-[#D44020] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {cloning ? "Starting..." : "Search again with what worked"}
         </button>
       </div>
 
       {cloneError ? (
-        <p className="text-xs text-red-600" role="alert">
+        <p className="text-xs text-[#BE123C]" role="alert">
           {cloneError}
         </p>
       ) : null}
 
       {!analytics.hasEnoughData ? (
-        <p className="text-sm text-gray-700">
+        <p className="text-sm text-[#57534E]">
           Send at least 5 messages to see what works.
         </p>
       ) : (
         <div className="space-y-5">
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wide text-[#57534E]">
               Reply rate by problem statement
             </h3>
             {analytics.byStatement.length > 0 ? (
-              <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+              <ul className="divide-y divide-[#161513]/10 rounded-xl border border-[#161513]/15 bg-[#FAF8F4]">
                 {analytics.byStatement.map((item) => (
                   <li
                     key={item.statementId}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
                   >
-                    <span className="text-gray-800">{item.text}</span>
-                    <span className="shrink-0 text-xs font-medium text-gray-700">
+                    <span className="text-[#161513]">{item.text}</span>
+                    <span className="shrink-0 font-mono text-xs font-semibold text-[#161513]">
                       {formatPercent(item.replyRate)} ({item.repliedCount}/
                       {item.sentCount} sent)
                     </span>
@@ -146,29 +148,29 @@ export function WhatWorkedSection({
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[#78716C]">
                 No problem statements recorded for this search.
               </p>
             )}
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wide text-[#57534E]">
               Reply rate by source
             </h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {analytics.bySource.map((item) => (
                 <div
                   key={item.source}
-                  className="rounded-lg border border-gray-200 bg-gray-50/60 p-3 space-y-1"
+                  className="space-y-1 rounded-xl border border-[#161513]/15 bg-[#FAF8F4] p-3"
                 >
-                  <p className="text-xs font-medium text-gray-600">
+                  <p className="text-xs font-medium text-[#57534E]">
                     {SOURCE_LABELS[item.source]}
                   </p>
-                  <p className="text-base font-semibold text-gray-900">
+                  <p className="font-mono text-lg font-bold text-[#161513]">
                     {formatPercent(item.replyRate)}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="font-mono text-xs text-[#78716C]">
                     {item.repliedCount}/{item.sentCount} sent
                   </p>
                 </div>
@@ -179,12 +181,12 @@ export function WhatWorkedSection({
       )}
 
       {analytics.hasEnoughData || analytics.notFit.count > 0 ? (
-        <div className="space-y-2 border-t border-gray-100 pt-4">
+        <div className="space-y-2 border-t border-[#161513]/10 pt-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wide text-[#57534E]">
               Marked not a fit
             </h3>
-            <span className="text-xs font-medium text-gray-700">
+            <span className="font-mono text-xs font-semibold text-[#161513]">
               {analytics.notFit.count} of {analytics.notFit.totalResults} (
               {formatPercent(analytics.notFit.share)})
             </span>
@@ -193,10 +195,10 @@ export function WhatWorkedSection({
             {NOT_FIT_REASONS.map((reason) => (
               <span
                 key={reason.value}
-                className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs text-gray-700"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#161513]/15 bg-[#FAF8F4] px-2.5 py-0.5 font-mono text-xs text-[#57534E]"
               >
                 <span>{reason.label}</span>
-                <span className="font-semibold text-gray-900">
+                <span className="font-bold text-[#161513]">
                   {analytics.notFit.reasons[reason.value]}
                 </span>
               </span>
