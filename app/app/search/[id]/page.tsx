@@ -185,7 +185,11 @@ export default async function SearchDetailPage({
     );
   }
 
-  const [{ data: resultsData }, { data: creditRow }] = await Promise.all([
+  const [
+    { data: resultsData },
+    { data: creditRow },
+    { data: statementsData },
+  ] = await Promise.all([
     supabase
       .from("results")
       .select(
@@ -198,7 +202,17 @@ export default async function SearchDetailPage({
       .select("balance")
       .eq("user_id", user.id)
       .maybeSingle(),
+    supabase
+      .from("problem_statements")
+      .select("id, text")
+      .eq("search_id", search.id)
+      .eq("approved", true)
+      .order("created_at", { ascending: true }),
   ]);
+
+  const problemStatements = (statementsData ?? []) as Array<
+    Pick<ProblemStatementRow, "id" | "text">
+  >;
 
   const allMatches = (resultsData ?? []) as SearchResultItem[];
   const sortedMatches = sortMatchingResults(allMatches);
@@ -286,6 +300,7 @@ export default async function SearchDetailPage({
         creditBalance={creditBalance}
         initialDrafts={initialDrafts}
         initialTracker={initialTracker}
+        problemStatements={problemStatements}
       />
     </section>
   );
