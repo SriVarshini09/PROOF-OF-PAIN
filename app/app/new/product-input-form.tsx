@@ -2,21 +2,48 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import {
+  MIN_PRODUCT_TEXT_LENGTH,
+  normalizeProductUrl,
+} from "@/lib/searches/validation";
 
-export function ProductInputForm() {
+interface ProductInputFormProps {
+  initialUrl?: string;
+}
+
+export function ProductInputForm({ initialUrl = "" }: ProductInputFormProps) {
   const router = useRouter();
-  const [productUrl, setProductUrl] = useState("");
+  const [productUrl, setProductUrl] = useState(initialUrl);
   const [productText, setProductText] = useState("");
   const [competitorsInput, setCompetitorsInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const trimmedUrl = productUrl.trim();
+  const normalizedUrl = trimmedUrl ? normalizeProductUrl(trimmedUrl) : null;
+  const hasValidUrl = normalizedUrl !== null;
+  const trimmedText = productText.trim();
+  const hasValidDescription = trimmedText.length >= MIN_PRODUCT_TEXT_LENGTH;
+  const hasInvalidPartialUrl = trimmedUrl.length > 0 && !hasValidUrl;
+  const canSubmit = !submitting && (hasValidUrl || hasValidDescription);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
-    const trimmedText = productText.trim();
-    if (trimmedText.length < 10) {
+    if (hasInvalidPartialUrl) {
+      setError("Enter a valid public http or https website URL.");
+      return;
+    }
+
+    if (!hasValidUrl && !hasValidDescription) {
+      setError(
+        "Paste your product website or describe your product in at least a sentence or two."
+      );
+      return;
+    }
+
+    if (trimmedText.length > 0 && !hasValidDescription) {
       setError("Describe your product in at least a sentence or two.");
       return;
     }
@@ -29,8 +56,8 @@ export function ProductInputForm() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          productText: trimmedText,
-          productUrl: productUrl.trim() || null,
+          productText: trimmedText || null,
+          productUrl: trimmedUrl || null,
           competitors: competitorsInput.trim() || null,
         }),
       });
@@ -41,7 +68,9 @@ export function ProductInputForm() {
       };
 
       if (!response.ok || !data.searchId) {
-        setError(data.error ?? "Could not generate problem statements. Try again.");
+        setError(
+          data.error ?? "Could not generate problem statements. Try again."
+        );
         setSubmitting(false);
         return;
       }
@@ -58,9 +87,9 @@ export function ProductInputForm() {
       <div>
         <label
           htmlFor="product-url"
-          className="block text-sm font-medium text-gray-900"
+          className="block font-mono text-xs font-semibold uppercase tracking-wide text-[#161513]"
         >
-          Product website (optional)
+          Product website
         </label>
         <input
           id="product-url"
@@ -69,47 +98,69 @@ export function ProductInputForm() {
           inputMode="url"
           autoComplete="url"
           value={productUrl}
-          onChange={(event) => setProductUrl(event.target.value)}
+          onChange={(event) => {
+            setProductUrl(event.target.value);
+            if (error) setError(null);
+          }}
           placeholder="https://yourproduct.com"
           disabled={submitting}
-          className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none disabled:bg-gray-50 disabled:text-gray-500"
+          className="mt-1.5 block w-full rounded-xl border-2 border-[#161513]/25 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#161513] placeholder:text-[#78716C] focus:border-[#161513] focus:bg-white focus:outline-none disabled:opacity-60"
         />
-        <p className="mt-1.5 text-xs text-gray-500">
-          If added, we read your homepage text to understand your product better.
+        <p className="mt-1.5 text-xs leading-relaxed text-[#57534E]">
+          Paste your product website — we will read it for you. No need to write
+          a description unless you want to.
         </p>
+        {hasInvalidPartialUrl ? (
+          <p className="mt-1 text-xs font-medium text-[#BE123C]">
+            Enter a full domain like yourproduct.com or https://yourproduct.com.
+          </p>
+        ) : null}
       </div>
 
-      <div>
-        <label
-          htmlFor="product-text"
-          className="block text-sm font-medium text-gray-900"
-        >
-          Describe your product in 3 to 5 sentences: what it does, who it is for,
-          and what problem it removes.
-        </label>
+      <div className="border-t border-[#E2DDD5] pt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <label
+            htmlFor="product-text"
+            className="block font-mono text-xs font-semibold uppercase tracking-wide text-[#161513]"
+          >
+            Product description
+          </label>
+          <span className="text-xs font-medium text-[#57534E]">
+            Optional if you pasted a website link
+          </span>
+        </div>
         <textarea
           id="product-text"
           name="productText"
-          rows={6}
-          required
+          rows={5}
+          required={!hasValidUrl}
           value={productText}
-          onChange={(event) => setProductText(event.target.value)}
+          onChange={(event) => {
+            setProductText(event.target.value);
+            if (error) setError(null);
+          }}
           placeholder="Example: We build an order tracker for small bakeries that take custom cake orders over WhatsApp. Right now owners lose orders in long chat threads and forget pickup dates. Our tool pulls orders into one daily list."
           disabled={submitting}
-          className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none disabled:bg-gray-50 disabled:text-gray-500"
+          className="mt-1.5 block w-full rounded-xl border-2 border-[#161513]/20 bg-[#FAF8F4] px-3.5 py-2.5 text-sm leading-relaxed text-[#161513] placeholder:text-[#78716C] focus:border-[#161513] focus:bg-white focus:outline-none disabled:opacity-60"
         />
-        <p className="mt-1.5 text-xs text-gray-500">
-          Plain words work best. No pitch language needed.
+        <p className="mt-1.5 text-xs text-[#57534E]">
+          3 to 5 sentences in plain words: what it does, who it is for, and what
+          problem it removes.
         </p>
       </div>
 
-      <div>
-        <label
-          htmlFor="competitors-input"
-          className="block text-sm font-medium text-gray-900"
-        >
-          Competitors people complain about (optional, up to 3)
-        </label>
+      <div className="border-t border-[#E2DDD5] pt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <label
+            htmlFor="competitors-input"
+            className="block font-mono text-xs font-semibold uppercase tracking-wide text-[#161513]"
+          >
+            Competitors people complain about
+          </label>
+          <span className="text-xs font-medium text-[#57534E]">
+            Optional, up to 3
+          </span>
+        </div>
         <input
           id="competitors-input"
           name="competitors"
@@ -118,9 +169,9 @@ export function ProductInputForm() {
           onChange={(event) => setCompetitorsInput(event.target.value)}
           placeholder="Example: Jira, Notion, Trello"
           disabled={submitting}
-          className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none disabled:bg-gray-50 disabled:text-gray-500"
+          className="mt-1.5 block w-full rounded-xl border-2 border-[#161513]/20 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#161513] placeholder:text-[#78716C] focus:border-[#161513] focus:bg-white focus:outline-none disabled:opacity-60"
         />
-        <p className="mt-1.5 text-xs text-gray-500">
+        <p className="mt-1.5 text-xs text-[#57534E]">
           Separate with commas. We will also look for people publicly asking to
           switch away from these tools.
         </p>
@@ -129,20 +180,22 @@ export function ProductInputForm() {
       {error ? (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+          className="rounded-xl border-2 border-[#E11D48] bg-[#FFE4E6] px-3.5 py-2.5 text-sm font-medium text-[#BE123C]"
         >
           {error}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 pt-1">
         <button
           type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          disabled={!canSubmit}
+          className="w-full rounded-xl border-2 border-[#161513] bg-[#E84D2B] px-5 py-2.5 text-sm font-semibold text-white shadow-[3px_3px_0px_#161513] transition-colors hover:bg-[#D44020] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           {submitting
-            ? "Generating problem statements..."
+            ? !trimmedText && hasValidUrl
+              ? "Reading website & generating problems..."
+              : "Generating problem statements..."
             : "Generate problem statements"}
         </button>
       </div>

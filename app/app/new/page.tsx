@@ -1,27 +1,41 @@
 import Link from "next/link";
 import { ProductInputForm } from "./product-input-form";
 
-export default function NewSearchPage() {
+interface NewSearchPageProps {
+  searchParams: Promise<{ url?: string | string[] }>;
+}
+
+export default async function NewSearchPage({
+  searchParams,
+}: NewSearchPageProps) {
+  const resolvedParams = await searchParams;
+  const rawUrl = Array.isArray(resolvedParams.url)
+    ? resolvedParams.url[0]
+    : resolvedParams.url;
+  const initialUrl = typeof rawUrl === "string" ? rawUrl.trim() : "";
+
   return (
-    <section className="mx-auto max-w-2xl space-y-6">
+    <section className="mx-auto max-w-2xl space-y-6 text-[#161513]">
       <div>
         <Link
           href="/app"
-          className="text-sm font-medium text-gray-500 hover:text-gray-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#57534E] transition-colors hover:text-[#161513]"
         >
-          &larr; Back to searches
+          <span aria-hidden="true">&larr;</span>
+          <span>Back to searches</span>
         </Link>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-gray-900">
+        <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#161513]">
           Start a new check
         </h1>
-        <p className="mt-1.5 text-sm text-gray-600">
-          Tell us what you are building. Next, you will review and edit the
-          problem statements before we search public posts.
+        <p className="mt-2 text-sm leading-relaxed text-[#57534E]">
+          Paste your product link or describe what you are building. Next, you
+          will review and edit the problem statements before we search public
+          posts.
         </p>
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6">
-        <ProductInputForm />
+      <div className="rounded-2xl border-2 border-[#161513] bg-white p-6 shadow-[6px_6px_0px_#161513] sm:p-7">
+        <ProductInputForm initialUrl={initialUrl} />
       </div>
     </section>
   );

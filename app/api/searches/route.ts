@@ -1,28 +1,22 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import {
   fetchWebsiteText,
-  generateProblemStatements,
+  generateProblemStatementsWithSummary,
   normalizeCompetitors,
-  normalizeProductUrl,
+  type GeneratedProblemStatement,
 } from "@/lib/ai/problems";
 import {
   createServerSupabaseClient,
   isSupabaseConfigured,
 } from "@/lib/db/server";
+import {
+  buildFallbackProductSummary,
+  MIN_WEBSITE_TEXT_LENGTH,
+  parseCreateSearchInput,
+} from "@/lib/searches/validation";
 
-const createSearchSchema = z.object({
-  productText: z
-    .string()
-    .trim()
-    .min(10, "Describe your product in at least a sentence or two.")
-    .max(4000, "Keep your product description under 4,000 characters."),
-  productUrl: z.string().trim().max(500).optional().nullable(),
-  competitors: z
-    .union([z.array(z.string().max(80)).max(10), z.string().max(300)])
-    .optional()
-    .nullable(),
-});
+const UNREADABLE_WEBSITE_ERROR =
+  "We couldn't read that website automatically. Please paste a short 3–5 sentence description instead.";
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
@@ -51,28 +45,53 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = createSearchSchema.safeParse(body);
+  const parsed = parseCreateSearchInput(body);
   if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0]?.message ?? "Invalid input.";
-    return NextResponse.json({ error: firstIssue }, { status: 400 });
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const rawUrl = parsed.data.productUrl?.trim() ?? "";
-  const normalizedUrl = rawUrl ? normalizeProductUrl(rawUrl) : null;
-  if (rawUrl && !normalizedUrl) {
+  const { productText, productUrl: normalizedUrl } = parsed.data;
+  const competitors = normalizeCompetitors(parsed.data.competitors);
+  const isUrlOnly = !productText && Boolean(normalizedUrl);
+
+  const websiteText = normalizedUrl
+    ? await fetchWebsiteText(normalizedUrl)
+    : null;
+
+  if (
+    isUrlOnly &&
+    (!websiteText || websiteText.trim().length < MIN_WEBSITE_TEXT_LENGTH)
+  ) {
     return NextResponse.json(
-      { error: "Enter a valid public http or https website URL." },
-      { status: 400 }
+      { error: UNREADABLE_WEBSITE_ERROR },
+      { status: 422 }
     );
   }
 
-  const competitors = normalizeCompetitors(parsed.data.competitors);
+  let statements: GeneratedProblemStatement[] = [];
+  let productSummary: string | null = null;
+  try {
+    const generated = await generateProblemStatementsWithSummary({
+      productText: productText || null,
+      productUrl: normalizedUrl,
+      websiteText,
+      competitors,
+    });
+    statements = generated.statements;
+    productSummary = generated.productSummary;
+  } catch (error) {
+    console.error("[api/searches] Failed to generate problem statements:", error);
+  }
+
+  const savedProductText = isUrlOnly
+    ? productSummary || buildFallbackProductSummary(normalizedUrl!)
+    : productText;
 
   const { data: search, error: insertSearchError } = await supabase
     .from("searches")
     .insert({
       user_id: user.id,
-      product_text: parsed.data.productText,
+      product_text: savedProductText,
       product_url: normalizedUrl,
       competitors,
       status: "draft",
@@ -81,27 +100,14 @@ export async function POST(request: Request) {
     .single();
 
   if (insertSearchError || !search) {
-    console.error("[api/searches] Failed to create draft search:", insertSearchError);
+    console.error(
+      "[api/searches] Failed to create draft search:",
+      insertSearchError
+    );
     return NextResponse.json(
       { error: "Could not save your search. Try again." },
       { status: 500 }
     );
-  }
-
-  const websiteText = normalizedUrl
-    ? await fetchWebsiteText(normalizedUrl)
-    : null;
-
-  let statements: Array<{ text: string; searchPhrases: string[] }> = [];
-  try {
-    statements = await generateProblemStatements({
-      productText: parsed.data.productText,
-      productUrl: normalizedUrl,
-      websiteText,
-      competitors,
-    });
-  } catch (error) {
-    console.error("[api/searches] Failed to generate problem statements:", error);
   }
 
   if (statements.length > 0) {

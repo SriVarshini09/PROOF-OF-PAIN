@@ -2,7 +2,8 @@
 
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { PublicFooter } from "@/components/public-shell";
 
 type VerdictKey = "go" | "maybe" | "rethink";
@@ -430,6 +431,8 @@ const PRICING_TIERS = [
 ] as const;
 
 export function AnimatedLanding() {
+  const router = useRouter();
+  const [heroUrl, setHeroUrl] = useState("");
   const [activeVerdict, setActiveVerdict] = useState<VerdictKey>("go");
   const [activeSource, setActiveSource] = useState<SourceKey>("all");
   const [expandedDraftId, setExpandedDraftId] = useState<string | null>("go-1");
@@ -449,6 +452,16 @@ export function AnimatedLanding() {
     setActiveVerdict(next);
     setActiveSource("all");
     setExpandedDraftId(PRESETS[next].cards[0]?.id ?? null);
+  }
+
+  function handleHeroUrlSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = heroUrl.trim();
+    if (trimmed) {
+      router.push(`/app/new?url=${encodeURIComponent(trimmed)}`);
+      return;
+    }
+    router.push("/app/new");
   }
 
   function handleToggleSent(id: string) {
@@ -565,25 +578,48 @@ export function AnimatedLanding() {
                 you send yourself.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
-                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                  <Link
-                    href="/app/new"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#161513] bg-[#E84D2B] px-6 py-3.5 text-base font-semibold text-white shadow-[4px_4px_0px_#161513] transition-colors hover:bg-[#D44020]"
+              <form
+                onSubmit={handleHeroUrlSubmit}
+                className="mx-auto mt-8 max-w-xl"
+              >
+                <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#161513] bg-white p-2 shadow-[5px_5px_0px_#161513] sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    inputMode="url"
+                    aria-label="Product website URL"
+                    value={heroUrl}
+                    onChange={(event) => setHeroUrl(event.target.value)}
+                    placeholder="https://yourproduct.com"
+                    className="w-full flex-1 rounded-xl bg-[#FAF8F4] px-4 py-3 text-sm text-[#161513] placeholder:text-[#78716C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#161513]/15"
+                  />
+                  <motion.button
+                    type="submit"
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#161513] bg-[#E84D2B] px-5 py-3 text-sm font-semibold text-white shadow-[2px_2px_0px_#161513] transition-colors hover:bg-[#D44020]"
                   >
-                    <span>Start free check</span>
+                    <span>Check my product</span>
                     <span aria-hidden="true">&rarr;</span>
-                  </Link>
-                </motion.div>
+                  </motion.button>
+                </div>
+              </form>
 
-                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                  <Link
-                    href="/demo"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#161513] bg-white px-6 py-3.5 text-base font-semibold text-[#161513] shadow-[4px_4px_0px_#161513] transition-colors hover:bg-[#FEF9C3]"
-                  >
-                    <span>Try live demo</span>
-                  </Link>
-                </motion.div>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-[#57534E]">
+                <Link
+                  href="/app/new"
+                  className="underline decoration-[#161513]/30 underline-offset-4 transition-colors hover:text-[#161513] hover:decoration-[#161513]"
+                >
+                  Start free check
+                </Link>
+                <span aria-hidden="true" className="text-[#161513]/25">
+                  &middot;
+                </span>
+                <Link
+                  href="/demo"
+                  className="underline decoration-[#161513]/30 underline-offset-4 transition-colors hover:text-[#161513] hover:decoration-[#161513]"
+                >
+                  Try live demo
+                </Link>
               </div>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-[#57534E]">

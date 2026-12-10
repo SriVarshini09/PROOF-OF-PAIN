@@ -4,14 +4,31 @@ import {
   isSupabaseConfigured,
 } from "@/lib/db/server";
 
+function getSafeNextPath(nextParam: string | null, origin: string): string {
+  if (
+    !nextParam ||
+    !nextParam.startsWith("/") ||
+    nextParam.startsWith("//") ||
+    nextParam.includes("\\")
+  ) {
+    return "/app";
+  }
+
+  try {
+    const resolved = new URL(nextParam, origin);
+    if (resolved.origin !== origin) {
+      return "/app";
+    }
+    return `${resolved.pathname}${resolved.search}`;
+  } catch {
+    return "/app";
+  }
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const nextParam = searchParams.get("next");
-  const safeNext =
-    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
-      ? nextParam
-      : "/app";
+  const safeNext = getSafeNextPath(searchParams.get("next"), origin);
 
   if (!isSupabaseConfigured()) {
     return NextResponse.redirect(`${origin}/login?error=unconfigured`);

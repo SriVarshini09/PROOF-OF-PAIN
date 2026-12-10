@@ -1,6 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+function buildLoginRedirect(request: NextRequest): NextResponse {
+  const nextTarget = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  loginUrl.searchParams.set("next", nextTarget);
+  return NextResponse.redirect(loginUrl);
+}
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request,
@@ -14,9 +23,7 @@ export async function proxy(request: NextRequest) {
 
   if (!url || !anonKey) {
     if (isProtectedRoute) {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/login";
-      return NextResponse.redirect(loginUrl);
+      return buildLoginRedirect(request);
     }
     return response;
   }
@@ -45,10 +52,7 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (isProtectedRoute && !user) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("next", request.nextUrl.pathname);
-    return NextResponse.redirect(loginUrl);
+    return buildLoginRedirect(request);
   }
 
   return response;

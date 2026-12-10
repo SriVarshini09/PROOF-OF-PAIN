@@ -23,7 +23,17 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const supabase = createClient();
-      const redirectTo = `${window.location.origin}/auth/callback`;
+      const nextParam = new URLSearchParams(window.location.search).get("next");
+      const callbackUrl = new URL("/auth/callback", window.location.origin);
+      if (
+        nextParam &&
+        nextParam.startsWith("/") &&
+        !nextParam.startsWith("//") &&
+        !nextParam.includes("\\")
+      ) {
+        callbackUrl.searchParams.set("next", nextParam);
+      }
+      const redirectTo = callbackUrl.toString();
       const { error: signInError } = await supabase.auth.signInWithOtp({
         email: trimmedEmail,
         options: {
