@@ -397,10 +397,10 @@ export function AnimatedLanding() {
     event.preventDefault();
     const trimmed = heroUrl.trim();
     if (trimmed) {
-      router.push(`/demo?url=${encodeURIComponent(trimmed)}`);
+      router.push(`/check?url=${encodeURIComponent(trimmed)}`);
       return;
     }
-    router.push("/demo");
+    router.push("/check");
   }
 
   function handleToggleSent(id: string) {
@@ -463,10 +463,10 @@ export function AnimatedLanding() {
             <div className="flex items-center gap-2.5">
               <motion.div whileTap={{ scale: 0.97 }}>
                 <Link
-                  href="/demo"
+                  href="/check"
                   className="inline-flex items-center justify-center rounded-lg border-2 border-[#161513] bg-[#E84D2B] px-3.5 py-2 text-sm font-semibold text-white shadow-[3px_3px_0px_#161513] transition-colors hover:bg-[#D44020]"
                 >
-                  Try live demo
+                  Start free check
                 </Link>
               </motion.div>
             </div>
