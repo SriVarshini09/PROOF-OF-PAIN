@@ -55,7 +55,7 @@ export default async function SearchDetailPage({
   const { data: searchData } = await supabase
     .from("searches")
     .select(
-      "id, user_id, product_text, product_url, status, verdict, strong_count, unlocked, weekly_alert_enabled, last_alert_checked_at, last_alert_new_count, voice_sample, created_at"
+      "id, user_id, product_text, product_url, status, verdict, strong_count, unlocked, weekly_alert_enabled, last_alert_checked_at, last_alert_new_count, voice_sample, share_token, created_at"
     )
     .eq("id", id)
     .eq("user_id", user.id)
@@ -309,6 +309,7 @@ export default async function SearchDetailPage({
         lastAlertCheckedAt={search.last_alert_checked_at ?? null}
         lastAlertNewCount={search.last_alert_new_count ?? 0}
         initialVoiceSample={search.voice_sample ?? null}
+        initialShareToken={search.share_token ?? null}
       />
     </section>
   );
