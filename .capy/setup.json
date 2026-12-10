@@ -1,0 +1,28 @@
+{
+  "$schema": "https://api.capy.ai/schemas/setup.v1.json",
+  "format_version": 1,
+  "scripts": {
+    "initialize": "set -euo pipefail\npnpm install --frozen-lockfile",
+    "refresh": "set -euo pipefail\nSTAMP_FILE=.git/capy-pnpm.sha256\nNEW_STAMP=$(sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml | sha256sum | awk '{print $1}')\nif [ ! -f \"$STAMP_FILE\" ] || [ \"$(cat \"$STAMP_FILE\")\" != \"$NEW_STAMP\" ]; then\n  pnpm install --frozen-lockfile\n  echo \"$NEW_STAMP\" > \"$STAMP_FILE\"\nfi"
+  },
+  "startup": [],
+  "commands": [
+    {
+      "name": "test",
+      "command": "pnpm test"
+    },
+    {
+      "name": "lint",
+      "command": "pnpm lint"
+    },
+    {
+      "name": "build",
+      "command": "pnpm build"
+    },
+    {
+      "name": "dev",
+      "command": "pnpm dev",
+      "port": 3000
+    }
+  ]
+}
