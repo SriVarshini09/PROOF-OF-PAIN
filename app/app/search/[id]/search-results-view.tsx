@@ -10,6 +10,7 @@ import {
   type TrackerControlsEntry,
 } from "@/components/tracker-controls";
 import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
+import { VocCopyAndExport } from "@/components/voc-copy-and-export";
 import { WhatWorkedSection } from "@/components/what-worked-section";
 import type { Verdict } from "@/lib/db/types";
 import type { Source } from "@/lib/fetchers/types";
@@ -350,6 +351,30 @@ export function SearchResultsView({
           </Link>
         </div>
       )}
+
+      {unlocked && results.length > 0 ? (
+        <VocCopyAndExport
+          searchId={searchId}
+          verdictLine={formatVerdictLine(verdict, strongCount)}
+          strongCount={strongCount}
+          exportRows={results.map((item) => {
+            const entry = trackerByResultId[item.id];
+            return {
+              source: item.source,
+              painScore: item.pain_score,
+              postedAt: item.posted_at,
+              authorName: item.author_name,
+              authorProfileUrl: item.author_profile_url,
+              url: item.url,
+              quote: item.quote,
+              reason: item.reason,
+              status: entry?.status ?? "new",
+              note: entry?.note ?? null,
+              draft: draftsByResultId[item.id] ?? null,
+            };
+          })}
+        />
+      ) : null}
 
       {results.length > 0 ? (
         <WhatWorkedSection
