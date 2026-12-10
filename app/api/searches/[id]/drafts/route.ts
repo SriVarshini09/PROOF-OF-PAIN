@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   generateMessageDrafts,
+  normalizeVoiceSample,
   selectTopStrongForDrafts,
 } from "@/lib/ai/drafts";
 import {
@@ -27,7 +28,7 @@ type DraftableResultRow = Pick<
 >;
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   if (!isSupabaseConfigured()) {
@@ -51,9 +52,24 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
+  let voiceSampleOverride: string | null | undefined;
+  try {
+    const rawBody = (await request.json().catch(() => null)) as {
+      voiceSample?: unknown;
+    } | null;
+    if (rawBody && "voiceSample" in rawBody) {
+      voiceSampleOverride =
+        typeof rawBody.voiceSample === "string"
+          ? normalizeVoiceSample(rawBody.voiceSample)
+          : null;
+    }
+  } catch {
+    voiceSampleOverride = undefined;
+  }
+
   const { data: searchData, error: searchError } = await supabase
     .from("searches")
-    .select("id, product_text, unlocked")
+    .select("id, product_text, unlocked, voice_sample")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -68,7 +84,7 @@ export async function POST(
 
   const search = searchData as Pick<
     SearchRow,
-    "id" | "product_text" | "unlocked"
+    "id" | "product_text" | "unlocked" | "voice_sample"
   > | null;
 
   if (!search) {
@@ -80,6 +96,19 @@ export async function POST(
       { error: "Unlock this search before generating drafts." },
       { status: 403 }
     );
+  }
+
+  const effectiveVoiceSample =
+    voiceSampleOverride !== undefined
+      ? voiceSampleOverride
+      : normalizeVoiceSample(search.voice_sample);
+
+  if (voiceSampleOverride !== undefined) {
+    await supabase
+      .from("searches")
+      .update({ voice_sample: effectiveVoiceSample })
+      .eq("id", id)
+      .eq("user_id", user.id);
   }
 
   const { data: resultsData, error: resultsError } = await supabase
@@ -128,12 +157,16 @@ export async function POST(
     draftMap.set(row.result_id, row.message);
   }
 
-  const missingResults = topStrong.filter((row) => !draftMap.has(row.id));
+  const targetResults =
+    voiceSampleOverride !== undefined
+      ? topStrong
+      : topStrong.filter((row) => !draftMap.has(row.id));
 
-  if (missingResults.length > 0) {
+  if (targetResults.length > 0) {
     const generated = await generateMessageDrafts({
       productText: search.product_text,
-      results: missingResults.map((row) => ({
+      voiceSample: effectiveVoiceSample,
+      results: targetResults.map((row) => ({
         id: row.id,
         authorName: row.author_name,
         companyName: row.company_name,

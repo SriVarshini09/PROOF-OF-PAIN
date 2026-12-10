@@ -30,6 +30,7 @@ export interface SearchRow {
   weekly_alert_enabled?: boolean;
   last_alert_checked_at?: string | null;
   last_alert_new_count?: number;
+  voice_sample?: string | null;
   created_at: string;
 }
 

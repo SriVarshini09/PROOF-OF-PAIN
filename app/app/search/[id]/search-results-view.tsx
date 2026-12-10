@@ -11,6 +11,8 @@ import {
   type TrackerControlsEntry,
 } from "@/components/tracker-controls";
 import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
+import { CallPrepCard } from "@/components/call-prep-card";
+import { FounderVoicePanel } from "@/components/founder-voice-panel";
 import { VocCopyAndExport } from "@/components/voc-copy-and-export";
 import { WeeklyAlertToggle } from "@/components/weekly-alert-toggle";
 import { WhatWorkedSection } from "@/components/what-worked-section";
@@ -40,6 +42,7 @@ export interface SearchResultsViewProps {
   initialWeeklyAlertEnabled?: boolean;
   lastAlertCheckedAt?: string | null;
   lastAlertNewCount?: number;
+  initialVoiceSample?: string | null;
 }
 
 type SourceFilter = "all" | Source;
@@ -75,6 +78,7 @@ export function SearchResultsView({
   initialWeeklyAlertEnabled = false,
   lastAlertCheckedAt = null,
   lastAlertNewCount = 0,
+  initialVoiceSample = null,
 }: SearchResultsViewProps) {
   const router = useRouter();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -359,6 +363,11 @@ export function SearchResultsView({
                     initialNote={trackerEntry?.note ?? null}
                     onChange={handleTrackerChange}
                   />
+                  {unlocked &&
+                  (trackerEntry?.status === "replied" ||
+                    trackerEntry?.status === "call_booked") ? (
+                    <CallPrepCard resultId={result.id} />
+                  ) : null}
                 </div>
               </ProofCard>
             );
@@ -394,6 +403,16 @@ export function SearchResultsView({
           </Link>
         </div>
       )}
+
+      {unlocked ? (
+        <FounderVoicePanel
+          searchId={searchId}
+          initialVoiceSample={initialVoiceSample}
+          onDraftsUpdated={(nextDrafts) =>
+            setDraftsByResultId((prev) => ({ ...prev, ...nextDrafts }))
+          }
+        />
+      ) : null}
 
       {unlocked ? (
         <WeeklyAlertToggle
