@@ -104,10 +104,10 @@ Computed deterministically in `lib/verdict.ts` (never by AI):
 
 ## Claude API rules
 
-- **Model**: Use `claude-opus-5-5` for every call.
+- **Model**: Default to `claude-haiku-5-5` via `getClaudeModel()` in `lib/ai/model.ts` (overridable at runtime with `ANTHROPIC_MODEL`).
 - **Structured outputs**: Use `output_config.format` with a JSON schema whenever code reads the response.
-- **Adaptive thinking**: Set `output_config.effort` to `"high"` for generating problem statements and `"medium"` for scoring and drafting messages.
-- **Web search**: Use server tool `{ type: "web_search_20260318", name: "web_search" }` with `max_uses` and `blocked_domains: ["reddit.com", "linkedin.com", "x.com", "twitter.com"]`.
+- **Adaptive thinking**: Set `output_config.effort` to `"low"` across AI callers to keep token usage fast and affordable, and use ephemeral prompt caching (`cache_control: { type: "ephemeral" }`) on the multi-batch scoring system prompt.
+- **Web search**: Use server tool `{ type: "web_search_20260318", name: "web_search" }` with `max_uses: 2` and `blocked_domains: ["reddit.com", "linkedin.com", "x.com", "twitter.com"]`.
 - **Stop reason handling**: Always inspect `stop_reason` before reading content. Handle `"refusal"` and `"max_tokens"` by logging and skipping cleanly—never crash the pipeline.
 - **Server-side fallbacks**: Enable beta `"server-side-fallback-2026-07-01"` with `fallbacks: "default"`.
 - **Streaming**: Use streaming for any call with a large `max_tokens`.
@@ -115,9 +115,10 @@ Computed deterministically in `lib/verdict.ts` (never by AI):
 
 ## Environment variables
 
-All 16 environment variables (listed in `.env.example`):
+Environment variables (listed in `.env.example`):
 
 - `ANTHROPIC_API_KEY`
+- `ANTHROPIC_MODEL` (optional; defaults to `claude-haiku-5-5`)
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`

@@ -53,6 +53,7 @@ export interface SearchPipelineResult {
 
 const DEFAULT_SINCE_DAYS = 365;
 const UPSERT_CHUNK_SIZE = 100;
+export const MAX_CANDIDATES_TO_SCORE = 60;
 
 export function collectUniquePhrases(
   statements: ReadonlyArray<Pick<ProblemStatementRow, "search_phrases">>
@@ -103,6 +104,28 @@ export function dedupeCandidatesByUrl(
   }
 
   return unique;
+}
+
+export function selectCandidatesForScoring(
+  candidates: ReadonlyArray<Candidate>,
+  maxCount: number = MAX_CANDIDATES_TO_SCORE
+): Candidate[] {
+  if (candidates.length <= maxCount) {
+    return [...candidates];
+  }
+
+  return candidates
+    .map((candidate, index) => {
+      const parsedMs = candidate.postedAt ? Date.parse(candidate.postedAt) : Number.NaN;
+      return {
+        candidate,
+        index,
+        timestampMs: Number.isFinite(parsedMs) ? parsedMs : -Infinity,
+      };
+    })
+    .sort((a, b) => b.timestampMs - a.timestampMs || a.index - b.index)
+    .slice(0, maxCount)
+    .map((entry) => entry.candidate);
 }
 
 async function markSearchFailed(
@@ -197,15 +220,16 @@ export async function runSearchPipeline(
     }
 
     const dedupedCandidates = dedupeCandidatesByUrl(rawCandidates);
+    const candidatesToScore = selectCandidatesForScoring(dedupedCandidates);
 
     const scoredResults =
-      dedupedCandidates.length > 0 && approvedStatements.length > 0
+      candidatesToScore.length > 0 && approvedStatements.length > 0
         ? await scoreFn({
             problemStatements: approvedStatements.map((ps) => ({
               id: ps.id,
               text: ps.text,
             })),
-            candidates: dedupedCandidates,
+            candidates: candidatesToScore,
           })
         : [];
 

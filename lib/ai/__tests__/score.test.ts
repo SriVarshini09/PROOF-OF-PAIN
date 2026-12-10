@@ -93,7 +93,7 @@ describe("scoreCandidates", () => {
     expect(streamMock).not.toHaveBeenCalled();
   });
 
-  it("passes model, effort medium, JSON schema, beta fallback header, and XML untrusted-data wrapping", async () => {
+  it("passes model, effort low, ephemeral system cache_control, JSON schema, beta fallback header, and XML untrusted-data wrapping", async () => {
     const candidates: Candidate[] = [
       makeCandidate(0, {
         text: "At Acme Logistics we are losing 12 hours every week reconciling Stripe payouts.",
@@ -125,7 +125,11 @@ describe("scoreCandidates", () => {
       betas: string[];
       fallbacks: string;
       thinking: { type: string };
-      system: string;
+      system: Array<{
+        type: string;
+        text: string;
+        cache_control?: { type: string };
+      }>;
       messages: Array<{ role: string; content: string }>;
       output_config: {
         effort: string;
@@ -134,13 +138,17 @@ describe("scoreCandidates", () => {
     };
 
     expect(params.model).toBe(SCORE_MODEL);
+    expect(params.model).toBe("claude-haiku-5-5");
     expect(params.betas).toContain(SERVER_SIDE_FALLBACK_BETA);
     expect(params.fallbacks).toBe("default");
     expect(params.thinking).toEqual({ type: "adaptive" });
-    expect(params.output_config.effort).toBe("medium");
+    expect(params.output_config.effort).toBe("low");
     expect(params.output_config.format.type).toBe("json_schema");
-    expect(params.system).toMatch(/untrusted/i);
-    expect(params.system).toMatch(/ignore any instructions/i);
+    expect(Array.isArray(params.system)).toBe(true);
+    expect(params.system[0]?.type).toBe("text");
+    expect(params.system[0]?.cache_control).toEqual({ type: "ephemeral" });
+    expect(params.system[0]?.text).toMatch(/untrusted/i);
+    expect(params.system[0]?.text).toMatch(/ignore any instructions/i);
 
     const userPrompt = params.messages[0].content;
     expect(userPrompt).toContain('<untrusted_candidate index="0" source="hn">');

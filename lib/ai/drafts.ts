@@ -7,10 +7,11 @@ import {
 } from "@/lib/draft-words";
 import type { Source } from "@/lib/fetchers/types";
 import { isStrongResult, type VerdictCandidateResult } from "@/lib/verdict";
+import { DEFAULT_CLAUDE_MODEL, getClaudeModel } from "./model";
 
 export { countWords, enforceWordLimit, MAX_DRAFT_WORDS };
 
-export const DRAFTS_MODEL = "claude-opus-5-5" as const;
+export const DRAFTS_MODEL = DEFAULT_CLAUDE_MODEL;
 export const DRAFTS_MAX_TOKENS = 16384;
 export const MAX_DRAFTS_PER_SEARCH = 20;
 export const SERVER_SIDE_FALLBACK_BETA =
@@ -208,7 +209,7 @@ export async function generateMessageDrafts(
 
   try {
     const stream = client.beta.messages.stream({
-      model: DRAFTS_MODEL,
+      model: getClaudeModel(),
       max_tokens: DRAFTS_MAX_TOKENS,
       betas: [SERVER_SIDE_FALLBACK_BETA],
       fallbacks: "default",
@@ -221,7 +222,7 @@ export async function generateMessageDrafts(
         },
       ],
       output_config: {
-        effort: "medium",
+        effort: "low",
         format: {
           type: "json_schema",
           schema: DRAFTS_RESPONSE_JSON_SCHEMA,

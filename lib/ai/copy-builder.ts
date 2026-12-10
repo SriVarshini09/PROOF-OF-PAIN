@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { DEFAULT_CLAUDE_MODEL, getClaudeModel } from "./model";
 
-export const COPY_BUILDER_MODEL = "claude-opus-5-5" as const;
+export const COPY_BUILDER_MODEL = DEFAULT_CLAUDE_MODEL;
 export const SERVER_SIDE_FALLBACK_BETA = "server-side-fallback-2026-07-01" as const;
 
 export interface VoiceOfCustomerCopy {
@@ -93,13 +94,13 @@ export async function generateVoiceOfCustomerCopy(
 
   const anthropic = client ?? new Anthropic();
   const response = await anthropic.beta.messages.create({
-    model: COPY_BUILDER_MODEL,
+    model: getClaudeModel(),
     max_tokens: 2048,
     betas: [SERVER_SIDE_FALLBACK_BETA],
     fallbacks: "default",
     thinking: { type: "adaptive" },
     output_config: {
-      effort: "medium",
+      effort: "low",
       format: {
         type: "json_schema",
         schema: COPY_JSON_SCHEMA,

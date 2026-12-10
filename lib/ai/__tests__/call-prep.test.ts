@@ -33,7 +33,7 @@ describe("buildCallPrepPrompt", () => {
 });
 
 describe("generateCallPrep", () => {
-  it("calls claude-opus-5-5 with effort medium and fallback beta", async () => {
+  it("calls claude-haiku-5-5 with effort low and fallback beta", async () => {
     const client = makeMockClient({
       stop_reason: "end_turn",
       content: [
@@ -64,9 +64,10 @@ describe("generateCallPrep", () => {
     const createMock = client.beta.messages.create as unknown as ReturnType<typeof vi.fn>;
     const args = createMock.mock.calls[0]?.[0];
     expect(args.model).toBe(CALL_PREP_MODEL);
+    expect(args.model).toBe("claude-haiku-5-5");
     expect(args.betas).toContain(SERVER_SIDE_FALLBACK_BETA);
     expect(args.fallbacks).toBe("default");
-    expect(args.output_config.effort).toBe("medium");
+    expect(args.output_config.effort).toBe("low");
   });
 
   it("handles refusal and max_tokens gracefully", async () => {

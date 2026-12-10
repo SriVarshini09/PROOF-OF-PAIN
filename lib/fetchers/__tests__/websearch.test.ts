@@ -56,7 +56,7 @@ describe("webSearchFetcher", () => {
     const callArgs = createMock.mock.calls[0][0];
 
     expect(callArgs.model).toBe(WEB_SEARCH_MODEL);
-    expect(callArgs.model).toBe("claude-opus-5-5");
+    expect(callArgs.model).toBe("claude-haiku-5-5");
     expect(callArgs.betas).toEqual([SERVER_SIDE_FALLBACK_BETA]);
     expect(callArgs.betas).toEqual(["server-side-fallback-2026-07-01"]);
     expect(callArgs.fallbacks).toBe("default");
@@ -68,7 +68,7 @@ describe("webSearchFetcher", () => {
         blocked_domains: [...BLOCKED_DOMAINS],
       },
     ]);
-    expect(callArgs.tools[0].max_uses).toBe(5);
+    expect(callArgs.tools[0].max_uses).toBe(2);
     expect(callArgs.tools[0].blocked_domains).toEqual([
       "reddit.com",
       "linkedin.com",

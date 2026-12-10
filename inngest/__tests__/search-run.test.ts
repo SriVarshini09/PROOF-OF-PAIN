@@ -5,7 +5,9 @@ import type { Candidate, Fetcher } from "@/lib/fetchers";
 import {
   collectUniquePhrases,
   dedupeCandidatesByUrl,
+  MAX_CANDIDATES_TO_SCORE,
   runSearchPipeline,
+  selectCandidatesForScoring,
 } from "../functions/search-run";
 
 interface MockSupabaseState {
@@ -587,5 +589,43 @@ describe("runSearchPipeline", () => {
         },
       },
     ]);
+  });
+
+  it("caps deduped candidates passed to scoreCandidates at MAX_CANDIDATES_TO_SCORE (60), keeping the newest", async () => {
+    expect(MAX_CANDIDATES_TO_SCORE).toBe(60);
+
+    const { client } = createMockSupabase();
+    const manyCandidates = Array.from({ length: 85 }, (_, index) =>
+      makeCandidate({
+        url: `https://news.ycombinator.com/item?id=${index + 1}`,
+        postedAt: new Date(Date.UTC(2026, 0, 1) + index * 86_400_000).toISOString(),
+      })
+    );
+
+    const selected = selectCandidatesForScoring(manyCandidates);
+    expect(selected).toHaveLength(60);
+    expect(selected[0]?.url).toBe("https://news.ycombinator.com/item?id=85");
+    expect(selected[59]?.url).toBe("https://news.ycombinator.com/item?id=26");
+
+    const fetcher: Fetcher = {
+      source: "hn",
+      enabled: () => true,
+      search: vi.fn().mockResolvedValue(manyCandidates),
+    };
+    const scoreMock = vi.fn().mockResolvedValue([]);
+
+    const result = await runSearchPipeline("search-1", {
+      supabaseAdmin: client,
+      getFetchers: () => [fetcher],
+      scoreCandidates: scoreMock,
+      generateMessageDrafts: vi.fn().mockResolvedValue([]),
+      now: () => new Date("2026-12-10T00:00:00.000Z"),
+    });
+
+    expect(scoreMock).toHaveBeenCalledTimes(1);
+    const passedCandidates = scoreMock.mock.calls[0]?.[0]?.candidates as Candidate[];
+    expect(passedCandidates).toHaveLength(60);
+    expect(passedCandidates[0]?.url).toBe("https://news.ycombinator.com/item?id=85");
+    expect(result.candidateCount).toBe(85);
   });
 });

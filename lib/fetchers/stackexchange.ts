@@ -109,6 +109,158 @@ export function stripHtml(input: string): string {
   return decodeHtmlEntities(withBlockSpacing).replace(/\s+/g, " ").trim();
 }
 
+const SE_STOP_WORDS = new Set([
+  "a",
+  "about",
+  "all",
+  "am",
+  "an",
+  "and",
+  "any",
+  "are",
+  "as",
+  "at",
+  "be",
+  "been",
+  "being",
+  "but",
+  "by",
+  "can",
+  "could",
+  "did",
+  "do",
+  "does",
+  "doing",
+  "done",
+  "for",
+  "from",
+  "get",
+  "getting",
+  "got",
+  "had",
+  "has",
+  "have",
+  "having",
+  "he",
+  "her",
+  "here",
+  "hers",
+  "him",
+  "his",
+  "how",
+  "i",
+  "if",
+  "in",
+  "into",
+  "is",
+  "it",
+  "its",
+  "just",
+  "like",
+  "make",
+  "me",
+  "more",
+  "most",
+  "my",
+  "no",
+  "not",
+  "now",
+  "of",
+  "on",
+  "one",
+  "only",
+  "or",
+  "other",
+  "our",
+  "out",
+  "over",
+  "really",
+  "she",
+  "should",
+  "so",
+  "some",
+  "still",
+  "than",
+  "that",
+  "the",
+  "their",
+  "them",
+  "then",
+  "there",
+  "these",
+  "they",
+  "this",
+  "those",
+  "through",
+  "to",
+  "too",
+  "up",
+  "us",
+  "use",
+  "used",
+  "using",
+  "very",
+  "want",
+  "was",
+  "way",
+  "we",
+  "were",
+  "what",
+  "when",
+  "where",
+  "which",
+  "while",
+  "who",
+  "why",
+  "will",
+  "with",
+  "without",
+  "would",
+  "you",
+  "your",
+]);
+
+export function extractFallbackKeywords(query: string): string | null {
+  const rawTokens = query
+    .trim()
+    .split(/\s+/)
+    .map((token) => token.replace(/^[^a-zA-Z0-9+#._-]+|[^a-zA-Z0-9+#._-]+$/g, ""))
+    .filter((token) => token.length > 0);
+
+  if (rawTokens.length < 3) {
+    return null;
+  }
+
+  const seen = new Set<string>();
+  const informative: Array<{ token: string; index: number }> = [];
+
+  rawTokens.forEach((token, index) => {
+    const lower = token.toLowerCase();
+    if (lower.length < 2 || SE_STOP_WORDS.has(lower) || seen.has(lower)) {
+      return;
+    }
+    seen.add(lower);
+    informative.push({ token, index });
+  });
+
+  if (informative.length < 2) {
+    return null;
+  }
+
+  const topTwo = [...informative]
+    .sort((a, b) => b.token.length - a.token.length || a.index - b.index)
+    .slice(0, 2)
+    .sort((a, b) => a.index - b.index)
+    .map((item) => item.token);
+
+  const fallback = topTwo.join(" ");
+  if (fallback.toLowerCase() === query.trim().toLowerCase()) {
+    return null;
+  }
+
+  return fallback;
+}
+
 const defaultSleepMs = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -196,66 +348,81 @@ export function createStackExchangeFetcher(
       let pendingBackoffMs = 0;
       let quotaExhausted = false;
 
+      const executeSiteQuery = async (
+        searchQuery: string,
+        site: (typeof STACKEXCHANGE_SITES)[number]
+      ): Promise<number | null> => {
+        if (pendingBackoffMs > 0) {
+          await sleepMs(pendingBackoffMs);
+          pendingBackoffMs = 0;
+        }
+
+        const url = new URL(STACKEXCHANGE_API_URL);
+        url.searchParams.set("q", searchQuery);
+        url.searchParams.set("site", site);
+        url.searchParams.set("fromdate", String(fromDate));
+        url.searchParams.set("pagesize", String(PAGE_SIZE));
+        url.searchParams.set("order", "desc");
+        url.searchParams.set("sort", "relevance");
+        url.searchParams.set("filter", "withbody");
+        if (apiKey) {
+          url.searchParams.set("key", apiKey);
+        }
+
+        const response = await fetchImpl(url.toString(), {
+          headers: {
+            Accept: "application/json",
+          },
+        });
+
+        if (!response.ok) {
+          return null;
+        }
+
+        const payload = (await response.json()) as StackExchangeSearchResponse;
+        const itemCount = Array.isArray(payload.items)
+          ? payload.items.length
+          : 0;
+
+        if (Array.isArray(payload.items)) {
+          for (const item of payload.items) {
+            const candidate = mapQuestionToCandidate(item);
+            if (!candidate || seenUrls.has(candidate.url)) {
+              continue;
+            }
+            seenUrls.add(candidate.url);
+            candidates.push(candidate);
+          }
+        }
+
+        if (
+          typeof payload.quota_remaining === "number" &&
+          payload.quota_remaining <= 0
+        ) {
+          quotaExhausted = true;
+        } else if (typeof payload.backoff === "number" && payload.backoff > 0) {
+          pendingBackoffMs = payload.backoff * 1000;
+        }
+
+        return itemCount;
+      };
+
       for (const query of normalizedQueries) {
         if (quotaExhausted) {
           break;
         }
+
+        const fallbackQuery = extractFallbackKeywords(query);
 
         for (const site of STACKEXCHANGE_SITES) {
           if (quotaExhausted) {
             break;
           }
 
-          if (pendingBackoffMs > 0) {
-            await sleepMs(pendingBackoffMs);
-            pendingBackoffMs = 0;
-          }
+          const itemCount = await executeSiteQuery(query, site);
 
-          const url = new URL(STACKEXCHANGE_API_URL);
-          url.searchParams.set("q", query);
-          url.searchParams.set("site", site);
-          url.searchParams.set("fromdate", String(fromDate));
-          url.searchParams.set("pagesize", String(PAGE_SIZE));
-          url.searchParams.set("order", "desc");
-          url.searchParams.set("sort", "creation");
-          url.searchParams.set("filter", "withbody");
-          if (apiKey) {
-            url.searchParams.set("key", apiKey);
-          }
-
-          const response = await fetchImpl(url.toString(), {
-            headers: {
-              Accept: "application/json",
-            },
-          });
-
-          if (!response.ok) {
-            continue;
-          }
-
-          const payload = (await response.json()) as StackExchangeSearchResponse;
-
-          if (Array.isArray(payload.items)) {
-            for (const item of payload.items) {
-              const candidate = mapQuestionToCandidate(item);
-              if (!candidate || seenUrls.has(candidate.url)) {
-                continue;
-              }
-              seenUrls.add(candidate.url);
-              candidates.push(candidate);
-            }
-          }
-
-          if (
-            typeof payload.quota_remaining === "number" &&
-            payload.quota_remaining <= 0
-          ) {
-            quotaExhausted = true;
-            break;
-          }
-
-          if (typeof payload.backoff === "number" && payload.backoff > 0) {
-            pendingBackoffMs = payload.backoff * 1000;
+          if (itemCount === 0 && fallbackQuery && !quotaExhausted) {
+            await executeSiteQuery(fallbackQuery, site);
           }
         }
       }

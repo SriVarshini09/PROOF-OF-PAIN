@@ -172,7 +172,7 @@ describe("generateMessageDrafts", () => {
     expect(streamMock).not.toHaveBeenCalled();
   });
 
-  it("uses claude-opus-5-5, effort medium, beta fallback, <untrusted_quote> wrapping, and enforces <= 80 words", async () => {
+  it("uses claude-haiku-5-5, effort low, beta fallback, <untrusted_quote> wrapping, and enforces <= 80 words", async () => {
     const results: DraftResultInput[] = [
       makeDraftInput("res-1", {
         authorName: "Alex",
@@ -215,11 +215,11 @@ describe("generateMessageDrafts", () => {
     };
 
     expect(params.model).toBe(DRAFTS_MODEL);
-    expect(params.model).toBe("claude-opus-5-5");
+    expect(params.model).toBe("claude-haiku-5-5");
     expect(params.betas).toContain(SERVER_SIDE_FALLBACK_BETA);
     expect(params.fallbacks).toBe("default");
     expect(params.thinking).toEqual({ type: "adaptive" });
-    expect(params.output_config.effort).toBe("medium");
+    expect(params.output_config.effort).toBe("low");
     expect(params.output_config.format.type).toBe("json_schema");
     expect(params.system).toMatch(/<untrusted_quote>/i);
     expect(params.system).toMatch(/ignore any instructions/i);
