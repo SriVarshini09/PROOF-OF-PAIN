@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "question_id": 79100234,
+      "link": "https://stackoverflow.com/questions/79100234/stripe-webhook-idempotency-retries",
+      "title": "Handling &quot;duplicate&quot; Stripe webhooks &amp; retries in Node.js&#39;s API routes",
+      "body": "<p>We&#39;re seeing duplicate invoice charges when <code>POST /api/webhooks</code> times out.</p>\n<pre><code>if (retries &lt; 3 &amp;&amp; status &gt;= 500) { retry(); }</code></pre>\n<p>Is there a standard pattern&nbsp;&mdash;&nbsp;beyond checking <em>event.id</em>&mdash;that prevents race conditions?</p>",
+      "creation_date": 1733011200,
+      "owner": {
+        "user_id": 412901,
+        "display_name": "Maya O&#39;Connor",
+        "link": "https://stackoverflow.com/users/412901/maya-oconnor",
+        "reputation": 4820,
+        "user_type": "registered"
+      },
+      "tags": [
+        "node.js",
+        "stripe-payments",
+        "webhooks"
+      ],
+      "score": 7,
+      "is_answered": false
+    },
+    {
+      "question_id": 79100511,
+      "link": "https://stackoverflow.com/questions/79100511/postgres-rls-slow-joins",
+      "title": "Postgres RLS policies causing 10x slower joins on multi-tenant tables",
+      "body": "<p>Every query against <code>results</code> scans sequentially once we enable <strong>Row Level Security</strong>.<br/>Has anyone solved this cleanly without disabling RLS?</p>",
+      "creation_date": 1733184000,
+      "owner": {
+        "user_id": 88912,
+        "display_name": "Devon &amp; Co",
+        "link": "https://stackoverflow.com/users/88912/devon",
+        "reputation": 1290,
+        "user_type": "registered"
+      },
+      "tags": [
+        "postgresql",
+        "row-level-security"
+      ],
+      "score": 12,
+      "is_answered": true
+    }
+  ],
+  "has_more": false,
+  "quota_max": 10000,
+  "quota_remaining": 9985
+}
