@@ -59,7 +59,7 @@ export const SCORE_RESPONSE_JSON_SCHEMA = {
         properties: {
           candidate_index: { type: "integer" },
           is_match: { type: "boolean" },
-          pain_score: { type: "integer", minimum: 1, maximum: 5 },
+          pain_score: { type: "integer", enum: [1, 2, 3, 4, 5] },
           who: { type: "string", enum: ["person", "company"] },
           company_name: { type: ["string", "null"] },
           problem_statement_id: { type: ["string", "null"] },

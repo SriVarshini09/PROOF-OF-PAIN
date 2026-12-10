@@ -5,6 +5,7 @@ import {
   isQuoteInCandidateText,
   SCORE_BATCH_SIZE,
   SCORE_MODEL,
+  SCORE_RESPONSE_JSON_SCHEMA,
   scoreCandidates,
   SERVER_SIDE_FALLBACK_BETA,
 } from "../score";
@@ -47,6 +48,38 @@ function makeMockClient(
 
   return { client, streamMock };
 }
+
+describe("SCORE_RESPONSE_JSON_SCHEMA", () => {
+  it("contains no unsupported numeric minimum/maximum constraints and constrains pain_score via enum", () => {
+    const forbiddenKeys = new Set([
+      "minimum",
+      "maximum",
+      "exclusiveMinimum",
+      "exclusiveMaximum",
+    ]);
+
+    function findForbiddenKeys(node: unknown, path = "$"): string[] {
+      if (!node || typeof node !== "object") return [];
+      const found: string[] = [];
+      for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+        const nextPath = `${path}.${key}`;
+        if (forbiddenKeys.has(key)) {
+          found.push(nextPath);
+        }
+        found.push(...findForbiddenKeys(value, nextPath));
+      }
+      return found;
+    }
+
+    expect(findForbiddenKeys(SCORE_RESPONSE_JSON_SCHEMA)).toEqual([]);
+    expect(
+      SCORE_RESPONSE_JSON_SCHEMA.properties.scores.items.properties.pain_score
+    ).toEqual({
+      type: "integer",
+      enum: [1, 2, 3, 4, 5],
+    });
+  });
+});
 
 describe("isQuoteInCandidateText", () => {
   it("matches exact substrings and whitespace-normalized substrings", () => {
