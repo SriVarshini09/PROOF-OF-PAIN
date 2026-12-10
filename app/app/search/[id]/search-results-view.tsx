@@ -3,23 +3,39 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { DraftPanel } from "@/components/draft-panel";
 import { ProofCard, type ProofCardResult } from "@/components/proof-card";
+import {
+  TrackerControls,
+  type TrackerControlsEntry,
+} from "@/components/tracker-controls";
+import { WeeklyGoalBar } from "@/components/weekly-goal-bar";
 import type { Verdict } from "@/lib/db/types";
 import type { Source } from "@/lib/fetchers/types";
 import { formatVerdictLine, SOURCE_LABELS } from "@/lib/search-results";
+import { computeTrackerSummary } from "@/lib/tracker/stats";
+import { isStrongResult } from "@/lib/verdict";
+
+export interface SearchResultItem extends ProofCardResult {
+  problem_statement_id: string | null;
+}
 
 export interface SearchResultsViewProps {
   searchId: string;
   verdict: Verdict;
   strongCount: number;
   unlocked: boolean;
-  results: ProofCardResult[];
+  results: SearchResultItem[];
   totalCount: number;
   lockedCount: number;
   creditBalance: number;
+  initialDrafts: Record<string, string>;
+  initialTracker: Record<string, TrackerControlsEntry>;
 }
 
 type SourceFilter = "all" | Source;
+
+const MAX_DRAFTS_PER_SEARCH = 20;
 
 const SOURCE_FILTER_OPTIONS: Array<{ value: SourceFilter; label: string }> = [
   { value: "all", label: "All" },
@@ -44,12 +60,47 @@ export function SearchResultsView({
   totalCount,
   lockedCount,
   creditBalance,
+  initialDrafts,
+  initialTracker,
 }: SearchResultsViewProps) {
   const router = useRouter();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [highPainOnly, setHighPainOnly] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [draftsByResultId, setDraftsByResultId] =
+    useState<Record<string, string>>(initialDrafts);
+  const [trackerByResultId, setTrackerByResultId] =
+    useState<Record<string, TrackerControlsEntry>>(initialTracker);
+  const [generatingDrafts, setGeneratingDrafts] = useState(false);
+  const [draftsError, setDraftsError] = useState<string | null>(null);
+
+  const trackerSummary = useMemo(() => {
+    const entries = results.map((item) => {
+      const existing = trackerByResultId[item.id];
+      return existing
+        ? { status: existing.status, updated_at: existing.updated_at }
+        : { status: "new" as const, updated_at: "" };
+    });
+    return computeTrackerSummary(entries);
+  }, [results, trackerByResultId]);
+
+  const missingStrongDraftsCount = useMemo(() => {
+    if (!unlocked) {
+      return 0;
+    }
+    const topStrong = results
+      .filter((item) =>
+        isStrongResult({
+          is_match: true,
+          pain_score: item.pain_score,
+          posted_at: item.posted_at,
+        })
+      )
+      .slice(0, MAX_DRAFTS_PER_SEARCH);
+
+    return topStrong.filter((item) => !draftsByResultId[item.id]).length;
+  }, [draftsByResultId, results, unlocked]);
 
   const filteredResults = useMemo(() => {
     return results.filter((item) => {
@@ -62,6 +113,55 @@ export function SearchResultsView({
       return true;
     });
   }, [highPainOnly, results, sourceFilter]);
+
+  function handleTrackerChange(entry: TrackerControlsEntry) {
+    setTrackerByResultId((prev) => ({
+      ...prev,
+      [entry.result_id]: entry,
+    }));
+  }
+
+  async function handleGenerateDrafts() {
+    if (generatingDrafts) {
+      return;
+    }
+    setGeneratingDrafts(true);
+    setDraftsError(null);
+
+    try {
+      const response = await fetch(`/api/searches/${searchId}/drafts`, {
+        method: "POST",
+      });
+
+      const body = (await response.json().catch(() => null)) as {
+        drafts?: Array<{ resultId: string; message: string }>;
+        error?: string;
+      } | null;
+
+      if (!response.ok) {
+        setDraftsError(
+          body?.error ?? "Could not generate drafts right now. Try again."
+        );
+        return;
+      }
+
+      if (Array.isArray(body?.drafts) && body.drafts.length > 0) {
+        setDraftsByResultId((prev) => {
+          const next = { ...prev };
+          for (const draft of body.drafts ?? []) {
+            next[draft.resultId] = draft.message;
+          }
+          return next;
+        });
+      }
+
+      router.refresh();
+    } catch {
+      setDraftsError("Network error while generating drafts. Try again.");
+    } finally {
+      setGeneratingDrafts(false);
+    }
+  }
 
   async function handleUnlock() {
     setUnlocking(true);
@@ -114,6 +214,44 @@ export function SearchResultsView({
         </p>
       </div>
 
+      {results.length > 0 ? (
+        <WeeklyGoalBar
+          weeklyStarted={trackerSummary.weeklyStarted}
+          weeklyGoal={trackerSummary.weeklyGoal}
+          counts={trackerSummary.counts}
+        />
+      ) : null}
+
+      {unlocked && missingStrongDraftsCount > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-gray-900">
+              Outreach drafts ready to generate
+            </p>
+            <p className="text-xs text-gray-600">
+              {missingStrongDraftsCount}{" "}
+              {missingStrongDraftsCount === 1
+                ? "strong match does"
+                : "strong matches do"}{" "}
+              not have a draft yet.
+            </p>
+            {draftsError ? (
+              <p className="text-xs text-red-600" role="alert">
+                {draftsError}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={handleGenerateDrafts}
+            disabled={generatingDrafts}
+            className="rounded-lg bg-gray-900 px-4 py-2 text-xs font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {generatingDrafts ? "Generating drafts..." : "Generate drafts"}
+          </button>
+        </div>
+      ) : null}
+
       {totalCount > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
           <div
@@ -154,9 +292,30 @@ export function SearchResultsView({
 
       {filteredResults.length > 0 ? (
         <div className="space-y-4">
-          {filteredResults.map((result) => (
-            <ProofCard key={result.id} result={result} />
-          ))}
+          {filteredResults.map((result) => {
+            const draftMessage = draftsByResultId[result.id];
+            const trackerEntry = trackerByResultId[result.id];
+
+            return (
+              <ProofCard key={result.id} result={result}>
+                <div className="space-y-4">
+                  {draftMessage ? (
+                    <DraftPanel
+                      resultId={result.id}
+                      initialMessage={draftMessage}
+                    />
+                  ) : null}
+                  <TrackerControls
+                    resultId={result.id}
+                    initialStatus={trackerEntry?.status ?? "new"}
+                    initialNotFitReason={trackerEntry?.not_fit_reason ?? null}
+                    initialNote={trackerEntry?.note ?? null}
+                    onChange={handleTrackerChange}
+                  />
+                </div>
+              </ProofCard>
+            );
+          })}
         </div>
       ) : totalCount > 0 ? (
         <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center">

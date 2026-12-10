@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  generateMessageDrafts,
+  selectTopStrongForDrafts,
+} from "@/lib/ai/drafts";
 import { scoreCandidates } from "@/lib/ai/score";
 import { createAdminClient } from "@/lib/db/admin";
-import type { ProblemStatementRow, Verdict } from "@/lib/db/types";
+import type { ProblemStatementRow, ResultRow, Verdict } from "@/lib/db/types";
 import {
   getEnabledFetchers,
   type Candidate,
@@ -9,6 +13,20 @@ import {
 } from "@/lib/fetchers";
 import { computeVerdict } from "@/lib/verdict";
 import { inngest } from "../client";
+
+type DraftableResultRow = Pick<
+  ResultRow,
+  | "id"
+  | "source"
+  | "author_name"
+  | "company_name"
+  | "posted_at"
+  | "title"
+  | "quote"
+  | "is_match"
+  | "pain_score"
+  | "reason"
+>;
 
 export interface SearchRunEventData {
   searchId: string;
@@ -18,6 +36,7 @@ export interface SearchPipelineDeps {
   supabaseAdmin?: SupabaseClient;
   getFetchers?: () => Fetcher[];
   scoreCandidates?: typeof scoreCandidates;
+  generateMessageDrafts?: typeof generateMessageDrafts;
   now?: () => Date;
   logger?: Pick<Console, "info" | "warn" | "error">;
   sinceDays?: number;
@@ -118,6 +137,7 @@ export async function runSearchPipeline(
   const supabase = deps.supabaseAdmin ?? createAdminClient();
   const getFetchers = deps.getFetchers ?? (() => getEnabledFetchers());
   const scoreFn = deps.scoreCandidates ?? scoreCandidates;
+  const generateDraftsFn = deps.generateMessageDrafts ?? generateMessageDrafts;
   const now = deps.now ?? (() => new Date());
   const logger = deps.logger ?? console;
   const sinceDays = deps.sinceDays ?? DEFAULT_SINCE_DAYS;
@@ -125,7 +145,7 @@ export async function runSearchPipeline(
   try {
     const { data: search, error: searchError } = await supabase
       .from("searches")
-      .select("id, status")
+      .select("id, status, product_text")
       .eq("id", searchId)
       .maybeSingle();
 
@@ -221,14 +241,82 @@ export async function runSearchPipeline(
       }
     }
 
+    const currentNow = now();
     const { verdict, strongCount } = computeVerdict(
       scoredResults.map((item) => ({
         is_match: item.is_match,
         pain_score: item.pain_score,
         posted_at: item.candidate.postedAt,
       })),
-      now()
+      currentNow
     );
+
+    const productText =
+      typeof search.product_text === "string" ? search.product_text : "";
+
+    if (scoredResults.length > 0 && productText.trim().length > 0) {
+      try {
+        const { data: savedResults, error: loadResultsError } = await supabase
+          .from("results")
+          .select(
+            "id, source, author_name, company_name, posted_at, title, quote, is_match, pain_score, reason"
+          )
+          .eq("search_id", searchId);
+
+        if (loadResultsError) {
+          logger.error(
+            `[search-run] Failed to load saved results for drafts (${searchId}):`,
+            loadResultsError
+          );
+        } else {
+          const topStrong = selectTopStrongForDrafts(
+            (savedResults ?? []) as DraftableResultRow[],
+            currentNow
+          );
+
+          if (topStrong.length > 0) {
+            const drafts = await generateDraftsFn({
+              productText,
+              results: topStrong.map((row) => ({
+                id: row.id,
+                authorName: row.author_name,
+                companyName: row.company_name,
+                source: row.source,
+                quote: row.quote ?? row.title ?? "",
+                title: row.title,
+                reason: row.reason,
+              })),
+            });
+
+            if (drafts.length > 0) {
+              const nowIso = currentNow.toISOString();
+              const { error: draftsUpsertError } = await supabase
+                .from("drafts")
+                .upsert(
+                  drafts.map((draft) => ({
+                    result_id: draft.resultId,
+                    message: draft.message,
+                    updated_at: nowIso,
+                  })),
+                  { onConflict: "result_id" }
+                );
+
+              if (draftsUpsertError) {
+                logger.error(
+                  `[search-run] Failed to persist drafts for ${searchId}:`,
+                  draftsUpsertError
+                );
+              }
+            }
+          }
+        }
+      } catch (draftError) {
+        logger.error(
+          `[search-run] Draft generation failed for search ${searchId}:`,
+          draftError
+        );
+      }
+    }
 
     const { error: updateError } = await supabase
       .from("searches")

@@ -1,19 +1,28 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import type { ProofCardResult } from "@/components/proof-card";
+import type { TrackerControlsEntry } from "@/components/tracker-controls";
 import {
   createServerSupabaseClient,
   isSupabaseConfigured,
 } from "@/lib/db/server";
-import type { ProblemStatementRow, SearchRow, Verdict } from "@/lib/db/types";
+import type {
+  DraftRow,
+  ProblemStatementRow,
+  SearchRow,
+  TrackerRow,
+  Verdict,
+} from "@/lib/db/types";
 import {
   formatShortDate,
   sliceVisibleResults,
   sortMatchingResults,
   STATUS_LABELS,
 } from "@/lib/search-results";
-import { SearchResultsView } from "./search-results-view";
+import {
+  SearchResultsView,
+  type SearchResultItem,
+} from "./search-results-view";
 import { SearchRunningPoller } from "./search-running-poller";
 
 export const dynamic = "force-dynamic";
@@ -180,7 +189,7 @@ export default async function SearchDetailPage({
     supabase
       .from("results")
       .select(
-        "id, source, url, author_name, author_profile_url, posted_at, title, quote, pain_score, who, company_name, reason"
+        "id, problem_statement_id, source, url, author_name, author_profile_url, posted_at, title, quote, pain_score, who, company_name, reason"
       )
       .eq("search_id", search.id)
       .eq("is_match", true),
@@ -191,12 +200,45 @@ export default async function SearchDetailPage({
       .maybeSingle(),
   ]);
 
-  const allMatches = (resultsData ?? []) as ProofCardResult[];
+  const allMatches = (resultsData ?? []) as SearchResultItem[];
   const sortedMatches = sortMatchingResults(allMatches);
   const { visibleResults, totalCount, lockedCount } = sliceVisibleResults(
     sortedMatches,
     search.unlocked
   );
+
+  const visibleIds = visibleResults.map((item) => item.id);
+  const initialDrafts: Record<string, string> = {};
+  const initialTracker: Record<string, TrackerControlsEntry> = {};
+
+  if (visibleIds.length > 0) {
+    const [{ data: draftsData }, { data: trackerData }] = await Promise.all([
+      supabase
+        .from("drafts")
+        .select("result_id, message")
+        .in("result_id", visibleIds),
+      supabase
+        .from("tracker")
+        .select("result_id, status, not_fit_reason, note, updated_at")
+        .in("result_id", visibleIds),
+    ]);
+
+    for (const draft of (draftsData ?? []) as Array<
+      Pick<DraftRow, "result_id" | "message">
+    >) {
+      initialDrafts[draft.result_id] = draft.message;
+    }
+
+    for (const entry of (trackerData ?? []) as TrackerRow[]) {
+      initialTracker[entry.result_id] = {
+        result_id: entry.result_id,
+        status: entry.status,
+        not_fit_reason: entry.not_fit_reason,
+        note: entry.note,
+        updated_at: entry.updated_at,
+      };
+    }
+  }
 
   const creditBalance =
     creditRow && typeof creditRow.balance === "number" ? creditRow.balance : 0;
@@ -242,6 +284,8 @@ export default async function SearchDetailPage({
         totalCount={totalCount}
         lockedCount={lockedCount}
         creditBalance={creditBalance}
+        initialDrafts={initialDrafts}
+        initialTracker={initialTracker}
       />
     </section>
   );

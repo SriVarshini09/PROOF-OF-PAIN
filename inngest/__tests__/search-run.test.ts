@@ -9,19 +9,26 @@ import {
 } from "../functions/search-run";
 
 interface MockSupabaseState {
-  searchRow: { id: string; status: string } | null;
+  searchRow: { id: string; status: string; product_text: string } | null;
   searchError: { message: string } | null;
   statementRows: Array<{ id: string; text: string; search_phrases: string[] }>;
   statementsError: { message: string } | null;
   upsertError: { message: string } | null;
   updateError: { message: string } | null;
+  savedResultsError: { message: string } | null;
+  draftsUpsertError: { message: string } | null;
   upsertedBatches: Array<{ rows: unknown[]; options: unknown }>;
+  upsertedDrafts: Array<{ rows: unknown[]; options: unknown }>;
   searchUpdates: Array<{ values: Record<string, unknown>; id: string }>;
 }
 
 function createMockSupabase(overrides: Partial<MockSupabaseState> = {}) {
   const state: MockSupabaseState = {
-    searchRow: { id: "search-1", status: "running" },
+    searchRow: {
+      id: "search-1",
+      status: "running",
+      product_text: "Automated Stripe invoice reconciliation for SaaS teams",
+    },
     searchError: null,
     statementRows: [
       {
@@ -38,7 +45,10 @@ function createMockSupabase(overrides: Partial<MockSupabaseState> = {}) {
     statementsError: null,
     upsertError: null,
     updateError: null,
+    savedResultsError: null,
+    draftsUpsertError: null,
     upsertedBatches: [],
+    upsertedDrafts: [],
     searchUpdates: [],
     ...overrides,
   };
@@ -96,6 +106,35 @@ function createMockSupabase(overrides: Partial<MockSupabaseState> = {}) {
           upsert: async (rows: unknown[], options: unknown) => {
             state.upsertedBatches.push({ rows, options });
             return { error: state.upsertError };
+          },
+          select() {
+            return {
+              eq: async () => {
+                if (state.savedResultsError) {
+                  return { data: null, error: state.savedResultsError };
+                }
+                let idx = 0;
+                const saved = state.upsertedBatches.flatMap((batch) =>
+                  batch.rows.map((row) => {
+                    idx += 1;
+                    return {
+                      id: `result-${idx}`,
+                      ...(row as Record<string, unknown>),
+                    };
+                  })
+                );
+                return { data: saved, error: null };
+              },
+            };
+          },
+        };
+      }
+
+      if (table === "drafts") {
+        return {
+          upsert: async (rows: unknown[], options: unknown) => {
+            state.upsertedDrafts.push({ rows, options });
+            return { error: state.draftsUpsertError };
           },
         };
       }
@@ -244,10 +283,13 @@ describe("runSearchPipeline", () => {
       )
     );
 
+    const draftsMock = vi.fn().mockResolvedValue([]);
+
     const result = await runSearchPipeline("search-1", {
       supabaseAdmin: client,
       getFetchers: () => fetchers,
       scoreCandidates: scoreMock,
+      generateMessageDrafts: draftsMock,
       now: () => fixedNow,
     });
 
@@ -334,6 +376,7 @@ describe("runSearchPipeline", () => {
       supabaseAdmin: client,
       getFetchers: () => [failingFetcher, healthyFetcher],
       scoreCandidates: scoreMock,
+      generateMessageDrafts: vi.fn().mockResolvedValue([]),
       now: () => new Date("2026-12-10T00:00:00.000Z"),
       logger,
     });
@@ -418,6 +461,130 @@ describe("runSearchPipeline", () => {
       {
         id: "search-1",
         values: { status: "failed" },
+      },
+    ]);
+  });
+
+  it("generates and upserts message drafts for top strong results", async () => {
+    const { client, state } = createMockSupabase();
+    const fixedNow = new Date("2026-12-10T00:00:00.000Z");
+
+    const strongCand = makeCandidate({
+      source: "hn",
+      url: "https://news.ycombinator.com/item?id=501",
+      postedAt: "2026-11-15T00:00:00.000Z",
+    });
+    const weakCand = makeCandidate({
+      source: "github",
+      url: "https://github.com/org/repo/issues/502",
+      postedAt: "2026-11-15T00:00:00.000Z",
+    });
+
+    const fetcher: Fetcher = {
+      source: "hn",
+      enabled: () => true,
+      search: vi.fn().mockResolvedValue([strongCand, weakCand]),
+    };
+
+    const scoreMock = vi.fn().mockResolvedValue([
+      makeScored(strongCand, { pain_score: 5, is_match: true }),
+      makeScored(weakCand, { pain_score: 2, is_match: true }),
+    ]);
+
+    const draftsMock = vi.fn().mockResolvedValue([
+      {
+        resultId: "result-1",
+        message: "Saw your HN note on Stripe reconciliation. Want a quick demo?",
+      },
+    ]);
+
+    const result = await runSearchPipeline("search-1", {
+      supabaseAdmin: client,
+      getFetchers: () => [fetcher],
+      scoreCandidates: scoreMock,
+      generateMessageDrafts: draftsMock,
+      now: () => fixedNow,
+    });
+
+    expect(result.status).toBe("done");
+    expect(draftsMock).toHaveBeenCalledTimes(1);
+    expect(draftsMock).toHaveBeenCalledWith({
+      productText: "Automated Stripe invoice reconciliation for SaaS teams",
+      results: [
+        expect.objectContaining({
+          id: "result-1",
+          source: "hn",
+        }),
+      ],
+    });
+    expect(state.upsertedDrafts).toHaveLength(1);
+    expect(state.upsertedDrafts[0]).toEqual({
+      options: { onConflict: "result_id" },
+      rows: [
+        {
+          result_id: "result-1",
+          message:
+            "Saw your HN note on Stripe reconciliation. Want a quick demo?",
+          updated_at: "2026-12-10T00:00:00.000Z",
+        },
+      ],
+    });
+  });
+
+  it("still marks search done when draft generation fails", async () => {
+    const { client, state } = createMockSupabase();
+    const fixedNow = new Date("2026-12-10T00:00:00.000Z");
+    const logger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    };
+
+    const strongCand = makeCandidate({
+      source: "hn",
+      url: "https://news.ycombinator.com/item?id=601",
+      postedAt: "2026-11-15T00:00:00.000Z",
+    });
+
+    const fetcher: Fetcher = {
+      source: "hn",
+      enabled: () => true,
+      search: vi.fn().mockResolvedValue([strongCand]),
+    };
+
+    const scoreMock = vi
+      .fn()
+      .mockResolvedValue([makeScored(strongCand, { pain_score: 5 })]);
+    const draftsMock = vi
+      .fn()
+      .mockRejectedValue(new Error("Draft generation timed out"));
+
+    const result = await runSearchPipeline("search-1", {
+      supabaseAdmin: client,
+      getFetchers: () => [fetcher],
+      scoreCandidates: scoreMock,
+      generateMessageDrafts: draftsMock,
+      now: () => fixedNow,
+      logger,
+    });
+
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({
+      searchId: "search-1",
+      status: "done",
+      verdict: "rethink",
+      strongCount: 1,
+      candidateCount: 1,
+      scoredCount: 1,
+    });
+    expect(state.searchUpdates).toEqual([
+      {
+        id: "search-1",
+        values: {
+          verdict: "rethink",
+          strong_count: 1,
+          status: "done",
+        },
       },
     ]);
   });
