@@ -21,6 +21,7 @@ export interface WhatWorkedSectionProps {
     status: TrackerStatus;
     not_fit_reason: NotFitReason | null;
   }>;
+  onSearchAgain?: () => void;
 }
 
 function formatPercent(rate: number | null): string {
@@ -35,6 +36,7 @@ export function WhatWorkedSection({
   problemStatements,
   results,
   trackerEntries,
+  onSearchAgain,
 }: WhatWorkedSectionProps) {
   const router = useRouter();
   const [cloning, setCloning] = useState(false);
@@ -54,6 +56,10 @@ export function WhatWorkedSection({
 
   async function handleSearchAgain() {
     if (cloning || !canCloneWinning) {
+      return;
+    }
+    if (onSearchAgain) {
+      onSearchAgain();
       return;
     }
     setCloning(true);
