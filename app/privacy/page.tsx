@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { PublicFooter, PublicHeader } from "@/components/public-shell";
 
 export const metadata: Metadata = {
-  title: "Privacy — Proof of Pain",
+  title: "Privacy — MOMO",
   description:
-    "How Proof of Pain handles public data, your account, and deletion requests.",
+    "How MOMO handles public data, your account, and deletion requests.",
 };
 
 export default function PrivacyPage() {
@@ -31,7 +31,7 @@ export default function PrivacyPage() {
                 Public data only
               </h2>
               <p className="mt-2">
-                Proof of Pain only searches public posts from Hacker News, GitHub
+                MOMO only searches public posts from Hacker News, GitHub
                 issues, Stack Exchange, and public web pages. We never collect
                 data from Reddit, LinkedIn, or X/Twitter.
               </p>
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
                 We never send messages for you
               </h2>
               <p className="mt-2">
-                Proof of Pain only generates editable message drafts. We never
+                MOMO only generates editable message drafts. We never
                 send emails, direct messages, or comments on your behalf. You
                 review and send every message yourself.
               </p>
@@ -76,7 +76,7 @@ export default function PrivacyPage() {
               </h2>
               <p className="mt-2">
                 To delete your account data or remove any public post stored by
-                Proof of Pain, email{" "}
+                MOMO, email{" "}
                 <a
                   href="mailto:hello@example.com"
                   className="font-semibold text-[#161513] underline decoration-[#E84D2B] decoration-2 underline-offset-4 hover:text-[#E84D2B]"

@@ -21,7 +21,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Proof of Pain",
+  title: "MOMO",
   description:
     "Check whether real people publicly complain about the problem your product solves.",
 };

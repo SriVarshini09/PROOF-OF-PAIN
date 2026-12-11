@@ -4,9 +4,9 @@ import { createDemoSampleSearch } from "@/lib/demo/sample-search";
 import { DemoClient } from "./demo-client";
 
 export const metadata: Metadata = {
-  title: "Interactive Demo — Proof of Pain",
+  title: "Interactive Demo — MOMO",
   description:
-    "Try Proof of Pain with realistic sample data: filter public complaints, edit outreach drafts, and track replies live.",
+    "Try MOMO with realistic sample data: filter public complaints, edit outreach drafts, and track replies live.",
 };
 
 export default function DemoPage() {

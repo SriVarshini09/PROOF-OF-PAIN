@@ -9,10 +9,10 @@ export function PublicHeader() {
           className="group inline-flex shrink-0 items-center gap-2.5 text-[#161513]"
         >
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#161513] bg-[#E84D2B] font-mono text-xs font-bold tracking-tight text-white shadow-[2px_2px_0px_#161513] transition-transform group-hover:-translate-y-0.5">
-            PP
+            M
           </span>
           <span className="whitespace-nowrap font-serif text-lg font-semibold tracking-tight">
-            Proof of Pain
+            MOMO
           </span>
         </Link>
 
@@ -44,10 +44,10 @@ export function PublicFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 text-sm text-[#57534E] sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[#161513] bg-[#161513] font-mono text-[10px] font-bold text-[#FAF8F4]">
-            PP
+            M
           </span>
           <p className="font-serif font-semibold text-[#161513]">
-            Proof of Pain
+            MOMO
           </p>
           <span className="hidden text-[#A8A29E] sm:inline">&middot;</span>
           <span className="hidden text-xs text-[#78716C] sm:inline">

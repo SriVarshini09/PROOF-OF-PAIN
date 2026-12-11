@@ -75,7 +75,7 @@ export default async function SharedVerdictPage({
         <div className="space-y-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-              Anonymized Proof of Pain Report · {report.createdAt.slice(0, 10)}
+              Anonymized MOMO Report · {report.createdAt.slice(0, 10)}
             </p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900">
               Verified Public Demand Verdict

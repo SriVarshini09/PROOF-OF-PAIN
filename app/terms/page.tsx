@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { PublicFooter, PublicHeader } from "@/components/public-shell";
 
 export const metadata: Metadata = {
-  title: "Terms — Proof of Pain",
-  description: "Terms of service for Proof of Pain.",
+  title: "Terms — MOMO",
+  description: "Terms of service for MOMO.",
 };
 
 export default function TermsPage() {
@@ -21,7 +21,7 @@ export default function TermsPage() {
             Terms of Service
           </h1>
           <p className="mt-3 text-base text-[#57534E]">
-            Plain terms for using Proof of Pain.
+            Plain terms for using MOMO.
           </p>
 
           <div className="mt-8 space-y-7 text-sm leading-relaxed text-[#57534E]">
@@ -30,7 +30,7 @@ export default function TermsPage() {
                 Acceptable use
               </h2>
               <p className="mt-2">
-                Use Proof of Pain to research real customer problems and have
+                Use MOMO to research real customer problems and have
                 honest, respectful conversations. Do not use the service to harass
                 anyone, break the law, or violate the terms of any public site.
               </p>
@@ -52,7 +52,7 @@ export default function TermsPage() {
                 No automated outreach
               </h2>
               <p className="mt-2">
-                Proof of Pain does not send messages for you and must not be used
+                MOMO does not send messages for you and must not be used
                 for automated outreach or spam. You are responsible for reviewing,
                 editing, and sending any message yourself.
               </p>
@@ -63,7 +63,7 @@ export default function TermsPage() {
                 Service availability
               </h2>
               <p className="mt-2">
-                Proof of Pain is provided as-is. Public search results depend on
+                MOMO is provided as-is. Public search results depend on
                 third-party sources, and verdicts are informational guides to help
                 you decide what to build.
               </p>

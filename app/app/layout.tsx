@@ -45,7 +45,7 @@ export default async function AppLayout({
               href="/app"
               className="text-base font-semibold tracking-tight text-gray-900"
             >
-              Proof of Pain
+              MOMO
             </Link>
             <nav
               aria-label="Main navigation"

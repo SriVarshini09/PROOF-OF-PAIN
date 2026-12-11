@@ -429,10 +429,10 @@ export function AnimatedLanding() {
               className="group inline-flex items-center gap-2.5 text-[#161513]"
             >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#161513] bg-[#E84D2B] font-mono text-xs font-bold tracking-tight text-white shadow-[2px_2px_0px_#161513] transition-transform group-hover:-translate-y-0.5">
-                PP
+                M
               </span>
               <span className="font-serif text-lg font-semibold tracking-tight">
-                Proof of Pain
+                MOMO
               </span>
             </Link>
 
@@ -440,6 +440,12 @@ export function AnimatedLanding() {
               aria-label="Primary"
               className="hidden items-center gap-6 text-sm font-medium text-[#57534E] md:flex"
             >
+              <a
+                href="#video"
+                className="transition-colors hover:text-[#161513]"
+              >
+                36s tour
+              </a>
               <Link
                 href="/demo"
                 className="transition-colors hover:text-[#161513]"
@@ -554,6 +560,37 @@ export function AnimatedLanding() {
                   Drafts only — never auto-sent
                 </span>
               </div>
+            </motion.div>
+
+            <motion.div
+              id="video"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...SPRING_SOFT, delay: 0.06 }}
+              className="mx-auto mt-12 max-w-4xl rounded-2xl border-2 border-[#161513] bg-white p-4 shadow-[6px_6px_0px_#161513] sm:p-5"
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex rounded-full border border-[#161513] bg-[#FEF9C3] px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#161513]">
+                    36-second tour
+                  </span>
+                  <span className="text-sm font-semibold text-[#161513]">
+                    What MOMO is, how to use it, and what you get
+                  </span>
+                </div>
+                <span className="font-mono text-xs text-[#57534E]">
+                  0:36 · HD
+                </span>
+              </div>
+              <video
+                src="/momo-demo.mp4"
+                controls
+                playsInline
+                preload="metadata"
+                className="aspect-video w-full rounded-xl border-2 border-[#161513] bg-[#FAF8F4]"
+              >
+                Your browser does not support embedded video.
+              </video>
             </motion.div>
 
             <motion.div
@@ -981,7 +1018,7 @@ export function AnimatedLanding() {
                 Check your idea against real public pain today.
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-base text-[#57534E]">
-                Explore a complete Proof of Pain report with real filters,
+                Explore a complete MOMO report with real filters,
                 outreach drafts, and weekly conversation tracking.
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">

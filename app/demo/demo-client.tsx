@@ -364,7 +364,7 @@ export function DemoClient({ sample }: DemoClientProps) {
               Interactive demo · Sample data
             </span>
             <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#161513] sm:text-3xl">
-              Explore a real Proof of Pain report
+              Explore a real MOMO report
             </h1>
             <p className="text-sm text-[#161513]/80">
               Filter complaints, edit drafts, and click outreach statuses below
