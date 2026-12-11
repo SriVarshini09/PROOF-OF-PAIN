@@ -25,7 +25,7 @@ describe("VERDICT_CONFIG", () => {
   it("exposes the fixed verdict rule thresholds", () => {
     expect(VERDICT_CONFIG).toEqual({
       minPainScore: 4,
-      maxAgeDays: 365,
+      maxAgeDays: 90,
       goThreshold: 20,
       maybeThreshold: 5,
     });
@@ -33,7 +33,7 @@ describe("VERDICT_CONFIG", () => {
 });
 
 describe("isStrongResult", () => {
-  it("returns true for matching results with pain_score 4 or 5 within 365 days", () => {
+  it("returns true for matching results with pain_score 4 or 5 within 90 days", () => {
     expect(isStrongResult(makeStrongResult({ pain_score: 4 }), FIXED_NOW)).toBe(true);
     expect(isStrongResult(makeStrongResult({ pain_score: 5 }), FIXED_NOW)).toBe(true);
   });
@@ -52,15 +52,15 @@ describe("isStrongResult", () => {
     ).toBe(false);
   });
 
-  it("enforces the 365-day recency boundary inclusively and rejects null or invalid dates", () => {
+  it("enforces the 90-day recency boundary inclusively and rejects null or invalid dates", () => {
     expect(
-      isStrongResult(makeStrongResult({ posted_at: daysAgoIso(364) }), FIXED_NOW)
+      isStrongResult(makeStrongResult({ posted_at: daysAgoIso(89) }), FIXED_NOW)
     ).toBe(true);
     expect(
-      isStrongResult(makeStrongResult({ posted_at: daysAgoIso(365) }), FIXED_NOW)
+      isStrongResult(makeStrongResult({ posted_at: daysAgoIso(90) }), FIXED_NOW)
     ).toBe(true);
     expect(
-      isStrongResult(makeStrongResult({ posted_at: daysAgoIso(366) }), FIXED_NOW)
+      isStrongResult(makeStrongResult({ posted_at: daysAgoIso(91) }), FIXED_NOW)
     ).toBe(false);
     expect(
       isStrongResult(makeStrongResult({ posted_at: null }), FIXED_NOW)
@@ -123,7 +123,7 @@ describe("computeVerdict", () => {
       ...Array.from({ length: 5 }, () => makeStrongResult({ pain_score: 5 })),
       ...Array.from({ length: 10 }, () => makeStrongResult({ pain_score: 3 })),
       ...Array.from({ length: 10 }, () => makeStrongResult({ is_match: false })),
-      ...Array.from({ length: 10 }, () => makeStrongResult({ posted_at: daysAgoIso(366) })),
+      ...Array.from({ length: 10 }, () => makeStrongResult({ posted_at: daysAgoIso(91) })),
       ...Array.from({ length: 5 }, () => makeStrongResult({ posted_at: null })),
     ];
 

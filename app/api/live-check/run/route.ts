@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   const fetchedLists = await Promise.all(
     fetchers.map(async (fetcher) => {
       try {
-        const items = await fetcher.search(phrases, 365);
+        const items = await fetcher.search(phrases, 90);
         sourcesSearched.push(fetcher.source);
         return items;
       } catch (err) {

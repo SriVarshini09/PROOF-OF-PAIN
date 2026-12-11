@@ -51,7 +51,7 @@ export interface SearchPipelineResult {
   scoredCount: number;
 }
 
-const DEFAULT_SINCE_DAYS = 365;
+const DEFAULT_SINCE_DAYS = 90;
 const UPSERT_CHUNK_SIZE = 100;
 export const MAX_CANDIDATES_TO_SCORE = 60;
 

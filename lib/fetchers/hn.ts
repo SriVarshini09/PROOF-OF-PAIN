@@ -11,6 +11,7 @@ const HN_USER_BASE_URL = "https://news.ycombinator.com/user?id=";
 const HN_HITS_PER_PAGE = 30;
 const DEFAULT_PAUSE_MS = 250;
 const MS_PER_DAY = 86_400_000;
+const SELF_PROMO_TITLE_RE = /^(?:show|launch)\s+hn:/i;
 
 export interface HnFetcherOptions {
   fetchImpl?: typeof fetch;
@@ -132,6 +133,12 @@ function mapHitToCandidate(hit: AlgoliaHnHit): Candidate | null {
     (typeof hit.story_title === "string" && hit.story_title.trim()) ||
     null;
   const title = rawTitle ? stripHtml(rawTitle) : null;
+
+  const isComment =
+    typeof hit.comment_text === "string" && hit.comment_text.trim().length > 0;
+  if (!isComment && title && SELF_PROMO_TITLE_RE.test(title)) {
+    return null;
+  }
 
   const rawBody =
     (typeof hit.comment_text === "string" && hit.comment_text.trim()) ||

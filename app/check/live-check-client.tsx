@@ -8,7 +8,11 @@ import {
   type ExportableResult,
 } from "@/lib/export";
 import type { Source } from "@/lib/fetchers/types";
-import { SOURCE_LABELS } from "@/lib/search-results";
+import {
+  isWithinDays,
+  sortMatchingResults,
+  SOURCE_LABELS,
+} from "@/lib/search-results";
 
 interface EditableStatement {
   id: string;
@@ -75,6 +79,8 @@ export function LiveCheckClient({ initialUrl }: { initialUrl: string }) {
 
   const [sourceFilter, setSourceFilter] = useState<"all" | Source>("all");
   const [highPainOnly, setHighPainOnly] = useState(false);
+  const [last30DaysOnly, setLast30DaysOnly] = useState(false);
+  const [referenceNowMs, setReferenceNowMs] = useState(() => Date.now());
   const [draftEdits, setDraftEdits] = useState<Record<string, string>>({});
   const [statuses, setStatuses] = useState<Record<string, TrackerStatus>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -162,6 +168,8 @@ export function LiveCheckClient({ initialUrl }: { initialUrl: string }) {
       setStatuses({});
       setSourceFilter("all");
       setHighPainOnly(false);
+      setLast30DaysOnly(false);
+      setReferenceNowMs(Date.now());
       setStep("results");
     } catch {
       setError("Network error while searching public sources.");
@@ -172,12 +180,14 @@ export function LiveCheckClient({ initialUrl }: { initialUrl: string }) {
 
   const filteredResults = useMemo(() => {
     if (!runData) return [];
-    return runData.results.filter((r) => {
+    const filtered = runData.results.filter((r) => {
       if (sourceFilter !== "all" && r.source !== sourceFilter) return false;
       if (highPainOnly && r.pain_score < 4) return false;
+      if (last30DaysOnly && !isWithinDays(r.posted_at, 30, referenceNowMs)) return false;
       return true;
     });
-  }, [runData, sourceFilter, highPainOnly]);
+    return sortMatchingResults(filtered);
+  }, [runData, sourceFilter, highPainOnly, last30DaysOnly, referenceNowMs]);
 
   const startedThisWeek = useMemo(() => {
     return Object.values(statuses).filter(
@@ -215,7 +225,7 @@ export function LiveCheckClient({ initialUrl }: { initialUrl: string }) {
             </h1>
             <p className="mt-1 text-sm text-[#57534E]">
               Enter a website URL or describe your product. We search real public
-              posts from the last 12 months, score pain honestly, and draft your
+              posts from the last 90 days, score pain honestly, and draft your
               first outreach messages.
             </p>
           </div>
@@ -445,7 +455,7 @@ export function LiveCheckClient({ initialUrl }: { initialUrl: string }) {
             <p className="mt-1 text-xs opacity-80">
               Scanned {runData.totalScanned} public posts across{" "}
               {runData.sourcesSearched.join(", ") || "public sources"} from the
-              last 365 days.
+              last 90 days.
             </p>
           </div>
 
@@ -508,14 +518,28 @@ export function LiveCheckClient({ initialUrl }: { initialUrl: string }) {
                 )
               )}
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#161513]">
-              <input
-                type="checkbox"
-                checked={highPainOnly}
-                onChange={(e) => setHighPainOnly(e.target.checked)}
-              />
-              Pain 4 to 5 only
-            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                aria-pressed={last30DaysOnly}
+                onClick={() => setLast30DaysOnly((prev) => !prev)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                  last30DaysOnly
+                    ? "border-[#161513] bg-[#161513] text-white"
+                    : "border-[#161513]/25 bg-white text-[#57534E] hover:text-[#161513]"
+                }`}
+              >
+                Last 30 days
+              </button>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#161513]">
+                <input
+                  type="checkbox"
+                  checked={highPainOnly}
+                  onChange={(e) => setHighPainOnly(e.target.checked)}
+                />
+                Pain 4 to 5 only
+              </label>
+            </div>
           </div>
 
           {filteredResults.length === 0 ? (

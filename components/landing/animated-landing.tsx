@@ -45,7 +45,7 @@ const PRESETS: Record<VerdictKey, VerdictPreset> = {
     count: 34,
     verdictTitle: "Go: 34 people with strong proof. Start with these 10.",
     verdictSummary:
-      "Clear, repeated public complaints in the last 365 days across four independent sources.",
+      "Clear, repeated public complaints in the last 90 days across four independent sources.",
     ruleChip: "34 strong >= 20 threshold",
     productLabel: "Orderbook — WhatsApp order inbox for local shops",
     productSummary:
@@ -172,7 +172,7 @@ const PRESETS: Record<VerdictKey, VerdictPreset> = {
     key: "rethink",
     tabLabel: "Rethink (3)",
     count: 3,
-    verdictTitle: "Rethink: only 3 strong matches found in the last 365 days.",
+    verdictTitle: "Rethink: only 3 strong matches found in the last 90 days.",
     verdictSummary:
       "Almost nobody is publicly complaining about this problem right now. Save months and test a sharper pain.",
     ruleChip: "3 strong < 5 threshold",
@@ -930,7 +930,7 @@ export function AnimatedLanding() {
                   <p className="mt-4 text-base leading-relaxed text-[#D6D3D1]">
                     Verdicts never come from an overly polite AI summary. They
                     are computed strictly by deterministic rules from strong
-                    public matches in the last 365 days.
+                    public matches in the last 90 days.
                   </p>
                 </div>
 

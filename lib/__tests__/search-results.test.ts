@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatShortDate,
   formatVerdictLine,
+  isWithinDays,
   sliceVisibleResults,
   sortMatchingResults,
   truncateSnippet,
@@ -77,5 +78,18 @@ describe("formatShortDate & truncateSnippet", () => {
   it("truncates long snippets cleanly", () => {
     expect(truncateSnippet("Short text", 50)).toBe("Short text");
     expect(truncateSnippet("a".repeat(20), 10)).toBe("aaaaaaaaa…");
+  });
+});
+
+describe("isWithinDays", () => {
+  it("enforces the day window inclusively and rejects null or invalid timestamps", () => {
+    const nowMs = Date.parse("2026-12-10T12:00:00.000Z");
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    expect(isWithinDays(new Date(nowMs - 29 * dayMs).toISOString(), 30, nowMs)).toBe(true);
+    expect(isWithinDays(new Date(nowMs - 30 * dayMs).toISOString(), 30, nowMs)).toBe(true);
+    expect(isWithinDays(new Date(nowMs - 31 * dayMs).toISOString(), 30, nowMs)).toBe(false);
+    expect(isWithinDays(null, 30, nowMs)).toBe(false);
+    expect(isWithinDays("not-a-date", 30, nowMs)).toBe(false);
   });
 });

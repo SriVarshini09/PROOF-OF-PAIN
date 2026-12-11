@@ -92,7 +92,7 @@ export default async function SharedVerdictPage({
             <p className="text-lg font-semibold">{report.verdictLine}</p>
             <p className="mt-1 text-xs opacity-80">
               Fixed rule: 20+ strong = Go · 5–19 = Maybe · &lt;5 = Rethink
-              (strong = exact match, pain 4–5, posted within 365 days).
+              (strong = exact match, pain 4–5, posted within 90 days).
             </p>
           </div>
 

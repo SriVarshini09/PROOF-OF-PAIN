@@ -20,7 +20,12 @@ import { WhatWorkedSection } from "@/components/what-worked-section";
 import type { Verdict } from "@/lib/db/types";
 import type { ExportableProofRow } from "@/lib/export/format";
 import type { Source } from "@/lib/fetchers/types";
-import { formatVerdictLine, SOURCE_LABELS } from "@/lib/search-results";
+import {
+  formatVerdictLine,
+  isWithinDays,
+  sortMatchingResults,
+  SOURCE_LABELS,
+} from "@/lib/search-results";
 import { computeTrackerSummary } from "@/lib/tracker/stats";
 import { isStrongResult } from "@/lib/verdict";
 
@@ -86,6 +91,8 @@ export function SearchResultsView({
   const router = useRouter();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [highPainOnly, setHighPainOnly] = useState(false);
+  const [last30DaysOnly, setLast30DaysOnly] = useState(false);
+  const [referenceNowMs] = useState(() => Date.now());
   const [unlocking, setUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [draftsByResultId, setDraftsByResultId] =
@@ -123,16 +130,20 @@ export function SearchResultsView({
   }, [draftsByResultId, results, unlocked]);
 
   const filteredResults = useMemo(() => {
-    return results.filter((item) => {
+    const filtered = results.filter((item) => {
       if (sourceFilter !== "all" && item.source !== sourceFilter) {
         return false;
       }
       if (highPainOnly && (item.pain_score === null || item.pain_score < 4)) {
         return false;
       }
+      if (last30DaysOnly && !isWithinDays(item.posted_at, 30, referenceNowMs)) {
+        return false;
+      }
       return true;
     });
-  }, [highPainOnly, results, sourceFilter]);
+    return sortMatchingResults(filtered);
+  }, [highPainOnly, last30DaysOnly, referenceNowMs, results, sourceFilter]);
 
   const exportRows = useMemo<ExportableProofRow[]>(() => {
     return filteredResults.map((item) => {
@@ -248,7 +259,7 @@ export function SearchResultsView({
         </p>
         <p className="mt-1 text-sm opacity-80">
           {totalCount === 0
-            ? "No matching public posts found in the last 365 days."
+            ? "No matching public posts found in the last 90 days."
             : unlocked
               ? `Showing ${totalCount} matching ${totalCount === 1 ? "post" : "posts"}.`
               : `Showing top ${results.length} of ${totalCount} matching ${totalCount === 1 ? "post" : "posts"}.`}
@@ -320,6 +331,19 @@ export function SearchResultsView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              aria-pressed={last30DaysOnly}
+              onClick={() => setLast30DaysOnly((prev) => !prev)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                last30DaysOnly
+                  ? "bg-gray-900 text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+            >
+              Last 30 days
+            </button>
+
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700 select-none">
               <input
                 type="checkbox"
@@ -386,6 +410,7 @@ export function SearchResultsView({
             onClick={() => {
               setSourceFilter("all");
               setHighPainOnly(false);
+              setLast30DaysOnly(false);
             }}
             className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50"
           >

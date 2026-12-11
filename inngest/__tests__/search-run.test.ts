@@ -248,17 +248,17 @@ describe("runSearchPipeline", () => {
     const ghCand2 = makeCandidate({
       source: "github",
       url: "https://github.com/org/repo/issues/43",
-      postedAt: "2026-09-01T00:00:00.000Z",
+      postedAt: "2026-11-25T00:00:00.000Z",
     });
     const ghCand3 = makeCandidate({
       source: "github",
       url: "https://github.com/org/repo/issues/44",
-      postedAt: "2026-08-01T00:00:00.000Z",
+      postedAt: "2026-11-10T00:00:00.000Z",
     });
     const ghCand4 = makeCandidate({
       source: "github",
       url: "https://github.com/org/repo/issues/45",
-      postedAt: "2026-07-01T00:00:00.000Z",
+      postedAt: "2026-10-01T00:00:00.000Z",
     });
     const ghCandOld = makeCandidate({
       source: "github",
@@ -301,7 +301,7 @@ describe("runSearchPipeline", () => {
         "reconcile invoices",
         "stripe payout mismatch",
       ],
-      365
+      90
     );
     expect(ghSearch).toHaveBeenCalledWith(
       [
@@ -309,7 +309,7 @@ describe("runSearchPipeline", () => {
         "reconcile invoices",
         "stripe payout mismatch",
       ],
-      365
+      90
     );
 
     // 7 raw candidates -> 6 unique URLs
@@ -323,7 +323,7 @@ describe("runSearchPipeline", () => {
     });
     expect(state.upsertedBatches[0].rows).toHaveLength(6);
 
-    // 5 recent strong matches + 1 old (>365d) -> strongCount = 5 -> verdict = "maybe"
+    // 5 recent strong matches + 1 old (>90d) -> strongCount = 5 -> verdict = "maybe"
     expect(result).toEqual({
       searchId: "search-1",
       status: "done",

@@ -10,7 +10,7 @@
 3. **Generate and approve problem statements**: Claude generates concrete problem statements and search phrases; user edits or approves which ones to search (`/app/search/[id]/problems`).
 4. **Search public sources**: Background job (`search/run` in Inngest) queries enabled public sources (Hacker News, GitHub issues, Stack Exchange, and Claude web search), deduplicates by URL, and stores candidates.
 5. **Score pain**: Claude scores each candidate for match, pain intensity (1–5), who is affected (person or company), and reason.
-6. **Honest verdict**: Fixed code rules compute a **Go**, **Maybe**, or **Rethink** verdict from strong matches in the last 365 days. We never sugarcoat weak demand—if fewer than 5 strong matches exist, we tell the founder to rethink.
+6. **Honest verdict**: Fixed code rules compute a **Go**, **Maybe**, or **Rethink** verdict from strong matches in the last 90 days. We never sugarcoat weak demand—if fewer than 5 strong matches exist, we tell the founder to rethink.
 7. **Unlock and draft outreach**: Users spend 1 credit (bought via one-time Stripe Checkout packs) to unlock full results and generate editable, human outreach drafts they can copy and send themselves.
 8. **Track and iterate**: Users track outreach status (`new`, `sent`, `replied`, `call_booked`, `paid`, `not_fit`) on `/app/tracker` and learn what worked to guide future searches.
 
@@ -96,7 +96,7 @@ Computed deterministically in `lib/verdict.ts` (never by AI):
 - A result counts as **strong** if and only if:
   - `is_match === true`
   - `pain_score` is `4` or `5`
-  - `posted_at` is within the last **365 days**
+  - `posted_at` is within the last **90 days**
 - Verdict thresholds based on `strong_count`:
   - `strong_count >= 20` → `"go"`
   - `5 <= strong_count <= 19` → `"maybe"`

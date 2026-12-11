@@ -4,7 +4,7 @@ export type { Verdict };
 
 export const VERDICT_CONFIG = {
   minPainScore: 4,
-  maxAgeDays: 365,
+  maxAgeDays: 90,
   goThreshold: 20,
   maybeThreshold: 5,
 } as const;

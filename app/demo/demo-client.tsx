@@ -12,7 +12,12 @@ import type { NotFitReason, TrackerStatus, Verdict } from "@/lib/db/types";
 import type { DemoSampleSearch } from "@/lib/demo/sample-search";
 import { countWords, MAX_DRAFT_WORDS } from "@/lib/draft-words";
 import type { Source } from "@/lib/fetchers/types";
-import { formatVerdictLine, SOURCE_LABELS } from "@/lib/search-results";
+import {
+  formatVerdictLine,
+  isWithinDays,
+  sortMatchingResults,
+  SOURCE_LABELS,
+} from "@/lib/search-results";
 import {
   computeTrackerSummary,
   NOT_FIT_REASONS,
@@ -298,6 +303,7 @@ export function DemoClient({ sample }: DemoClientProps) {
   const router = useRouter();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [highPainOnly, setHighPainOnly] = useState(false);
+  const [last30DaysOnly, setLast30DaysOnly] = useState(false);
   const [draftsByResultId, setDraftsByResultId] = useState<
     Record<string, string>
   >(sample.initialDrafts);
@@ -306,16 +312,21 @@ export function DemoClient({ sample }: DemoClientProps) {
   >(sample.initialTracker);
 
   const filteredResults = useMemo(() => {
-    return sample.results.filter((result) => {
+    const referenceMs = Date.parse(sample.generatedAt);
+    const filtered = sample.results.filter((result) => {
       if (sourceFilter !== "all" && result.source !== sourceFilter) {
         return false;
       }
       if (highPainOnly && (result.pain_score ?? 0) < 4) {
         return false;
       }
+      if (last30DaysOnly && !isWithinDays(result.posted_at, 30, referenceMs)) {
+        return false;
+      }
       return true;
     });
-  }, [sample.results, sourceFilter, highPainOnly]);
+    return sortMatchingResults(filtered);
+  }, [sample.generatedAt, sample.results, sourceFilter, highPainOnly, last30DaysOnly]);
 
   const trackerEntries = useMemo(
     () => Object.values(trackerByResultId),
@@ -456,15 +467,30 @@ export function DemoClient({ sample }: DemoClientProps) {
             })}
           </div>
 
-          <label className="inline-flex cursor-pointer select-none items-center gap-2 rounded-full border border-[#161513]/20 bg-[#FAF8F4] px-3 py-1.5 font-mono text-xs font-semibold text-[#161513]">
-            <input
-              type="checkbox"
-              checked={highPainOnly}
-              onChange={(event) => setHighPainOnly(event.target.checked)}
-              className="h-4 w-4 rounded border-[#161513] accent-[#E84D2B]"
-            />
-            <span>Pain 4 to 5 only</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={last30DaysOnly}
+              onClick={() => setLast30DaysOnly((prev) => !prev)}
+              className={`rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                last30DaysOnly
+                  ? "border-[#161513] bg-[#161513] text-white"
+                  : "border-[#161513]/20 bg-[#FAF8F4] text-[#161513] hover:bg-white"
+              }`}
+            >
+              Last 30 days
+            </button>
+
+            <label className="inline-flex cursor-pointer select-none items-center gap-2 rounded-full border border-[#161513]/20 bg-[#FAF8F4] px-3 py-1.5 font-mono text-xs font-semibold text-[#161513]">
+              <input
+                type="checkbox"
+                checked={highPainOnly}
+                onChange={(event) => setHighPainOnly(event.target.checked)}
+                className="h-4 w-4 rounded border-[#161513] accent-[#E84D2B]"
+              />
+              <span>Pain 4 to 5 only</span>
+            </label>
+          </div>
         </div>
 
         {filteredResults.length > 0 ? (
@@ -527,6 +553,7 @@ export function DemoClient({ sample }: DemoClientProps) {
               onClick={() => {
                 setSourceFilter("all");
                 setHighPainOnly(false);
+                setLast30DaysOnly(false);
               }}
               className="mt-3 rounded-lg border-2 border-[#161513] bg-[#FEF3C7] px-3.5 py-1.5 font-mono text-xs font-semibold text-[#161513] hover:bg-[#FDE68A]"
             >

@@ -56,9 +56,9 @@ describe("createHnFetcher", () => {
       nowMs: () => FIXED_NOW_MS,
     });
 
-    const candidates = await fetcher.search(["invoice reconciliation"], 365);
+    const candidates = await fetcher.search(["invoice reconciliation"], 90);
 
-    expect(candidates).toHaveLength(4);
+    expect(candidates).toHaveLength(3);
 
     expect(candidates[0]).toEqual({
       source: "hn",
@@ -87,16 +87,6 @@ describe("createHnFetcher", () => {
     });
 
     expect(candidates[2]).toEqual({
-      source: "hn",
-      url: "https://news.ycombinator.com/item?id=43100303",
-      authorName: "charlie",
-      authorProfileUrl: "https://news.ycombinator.com/user?id=charlie",
-      postedAt: new Date(1763370000 * 1000).toISOString(),
-      title: "Show HN: Minimal CSV parser for accounting teams",
-      text: "Show HN: Minimal CSV parser for accounting teams",
-    });
-
-    expect(candidates[3]).toEqual({
       source: "hn",
       url: "https://news.ycombinator.com/item?id=43100404",
       authorName: null,
@@ -168,15 +158,14 @@ describe("createHnFetcher", () => {
 
     const candidates = await fetcher.search(
       ["invoice reconciliation", "billing automation"],
-      365
+      90
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(candidates).toHaveLength(5);
+    expect(candidates).toHaveLength(4);
     expect(candidates.map((c) => c.url)).toEqual([
       "https://news.ycombinator.com/item?id=43100101",
       "https://news.ycombinator.com/item?id=43100202",
-      "https://news.ycombinator.com/item?id=43100303",
       "https://news.ycombinator.com/item?id=43100404",
       "https://news.ycombinator.com/item?id=43100505",
     ]);
@@ -236,7 +225,7 @@ describe("createHnFetcher", () => {
       nowMs: () => FIXED_NOW_MS,
     });
 
-    const candidates = await fetcher.search(["q1", "q2", "q3"], 365);
+    const candidates = await fetcher.search(["q1", "q2", "q3"], 90);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(warnSpy).toHaveBeenCalledTimes(2);
@@ -244,6 +233,70 @@ describe("createHnFetcher", () => {
     expect(candidates[0]?.url).toBe(
       "https://news.ycombinator.com/item?id=43100101"
     );
+  });
+
+  it("drops Show HN and Launch HN top-level stories while keeping comments and Ask HN stories", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        hits: [
+          {
+            objectID: "5001",
+            author: "founder1",
+            created_at: "2026-12-01T10:00:00.000Z",
+            title: "Show HN: Yet another invoice SaaS",
+            story_text: "<p>Check out our new product!</p>",
+            comment_text: null,
+          },
+          {
+            objectID: "5002",
+            author: "founder2",
+            created_at: "2026-12-01T11:00:00.000Z",
+            title: "launch hn: Acme (YC W26) - Automated billing",
+            story_text: "<p>We built Acme for finance teams.</p>",
+            comment_text: null,
+          },
+          {
+            objectID: "5003",
+            author: "frustrated_user",
+            created_at: "2026-12-01T12:00:00.000Z",
+            title: null,
+            story_title: "Show HN: Yet another invoice SaaS",
+            comment_text:
+              "<p>Every billing tool we tried breaks on multi-currency refunds.</p>",
+          },
+          {
+            objectID: "5004",
+            author: "ops_lead",
+            created_at: "2026-12-01T13:00:00.000Z",
+            title: "Ask HN: Best way to stop chasing late invoices?",
+            story_text: "<p>Spending 5 hours every Friday on this.</p>",
+            comment_text: null,
+          },
+          {
+            objectID: "5005",
+            author: "eng_mgr",
+            created_at: "2026-12-01T14:00:00.000Z",
+            title: "Why invoice reconciliation is still broken in 2026",
+            story_text: null,
+            comment_text: null,
+          },
+        ],
+      })
+    );
+
+    const fetcher = createHnFetcher({
+      fetchImpl: fetchMock,
+      pauseMs: 0,
+      nowMs: () => FIXED_NOW_MS,
+    });
+
+    const candidates = await fetcher.search(["invoice"], 90);
+
+    expect(candidates.map((c) => c.url)).toEqual([
+      "https://news.ycombinator.com/item?id=5003",
+      "https://news.ycombinator.com/item?id=5004",
+      "https://news.ycombinator.com/item?id=5005",
+    ]);
   });
 
   it("returns empty array without calling fetch when queries are empty or blank", async () => {

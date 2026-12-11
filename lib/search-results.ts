@@ -78,6 +78,23 @@ export function sliceVisibleResults<T>(
   };
 }
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export function isWithinDays(
+  iso: string | null,
+  days: number,
+  nowMs: number = Date.now()
+): boolean {
+  if (!iso) {
+    return false;
+  }
+  const postedMs = Date.parse(iso);
+  if (Number.isNaN(postedMs) || Number.isNaN(nowMs)) {
+    return false;
+  }
+  return postedMs >= nowMs - days * MS_PER_DAY;
+}
+
 export function formatShortDate(iso: string | null): string | null {
   if (!iso) {
     return null;
