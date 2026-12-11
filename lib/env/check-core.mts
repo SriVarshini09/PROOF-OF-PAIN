@@ -40,12 +40,13 @@ export const ENV_GROUPS: Record<EnvGroup, readonly string[]> = {
     "STRIPE_PRICE_SINGLE",
     "STRIPE_PRICE_THREE",
   ],
-  fetchers: ["GITHUB_TOKEN", "STACKEXCHANGE_KEY"],
+  fetchers: ["GITHUB_TOKEN", "STACKEXCHANGE_KEY", "EXA_API_KEY"],
   toggles: [
     "FETCHER_HN_ENABLED",
     "FETCHER_GITHUB_ENABLED",
     "FETCHER_STACKEXCHANGE_ENABLED",
     "FETCHER_WEB_ENABLED",
+    "FETCHER_EXA_ENABLED",
   ],
 } as const;
 
@@ -303,6 +304,37 @@ export function checkEnvironment(
   } else {
     items.push({
       key: "STACKEXCHANGE_KEY",
+      group: "fetchers",
+      required: false,
+      present: true,
+      status: "ok",
+      message: "Set",
+    });
+  }
+
+  const exaDisabled = isToggleDisabled(env, "FETCHER_EXA_ENABLED");
+  const exaApiKey = readTrimmed(env, "EXA_API_KEY");
+  if (exaDisabled) {
+    items.push({
+      key: "EXA_API_KEY",
+      group: "fetchers",
+      required: false,
+      present: exaApiKey.length > 0,
+      status: "disabled",
+      message: "Skipped (Exa fetcher disabled)",
+    });
+  } else if (exaApiKey.length === 0) {
+    items.push({
+      key: "EXA_API_KEY",
+      group: "fetchers",
+      required: false,
+      present: false,
+      status: "optional",
+      message: "Unset (optional; enables Exa semantic web search)",
+    });
+  } else {
+    items.push({
+      key: "EXA_API_KEY",
       group: "fetchers",
       required: false,
       present: true,

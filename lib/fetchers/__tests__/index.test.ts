@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  exaFetcher,
   getAllFetchers,
   getEnabledFetchers,
   githubFetcher,
@@ -72,18 +73,20 @@ describe("trimCandidateText", () => {
 });
 
 describe("fetcher registry helpers", () => {
-  it("registers all four real fetchers by default", () => {
+  it("registers all five real fetchers by default", () => {
     const all = getAllFetchers();
     expect(all).toEqual([
       hnFetcher,
       githubFetcher,
       stackExchangeFetcher,
       webSearchFetcher,
+      exaFetcher,
     ]);
     expect(all.map((f) => f.source)).toEqual([
       "hn",
       "github",
       "stackexchange",
+      "web",
       "web",
     ]);
   });
@@ -91,29 +94,48 @@ describe("fetcher registry helpers", () => {
   it("respects FETCHER_<SOURCE>_ENABLED toggles on the default registry", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
     vi.stubEnv("GITHUB_TOKEN", "test-gh-token");
+    vi.stubEnv("EXA_API_KEY", "");
     vi.stubEnv("FETCHER_HN_ENABLED", "true");
     vi.stubEnv("FETCHER_GITHUB_ENABLED", "false");
     vi.stubEnv("FETCHER_STACKEXCHANGE_ENABLED", "0");
     vi.stubEnv("FETCHER_WEB_ENABLED", "true");
 
-    expect(getEnabledFetchers().map((f) => f.source)).toEqual(["hn", "web"]);
+    expect(getEnabledFetchers()).toEqual([hnFetcher, webSearchFetcher]);
 
     vi.stubEnv("FETCHER_HN_ENABLED", "0");
     vi.stubEnv("FETCHER_GITHUB_ENABLED", "1");
     vi.stubEnv("FETCHER_STACKEXCHANGE_ENABLED", "true");
     vi.stubEnv("FETCHER_WEB_ENABLED", "FALSE");
 
-    expect(getEnabledFetchers().map((f) => f.source)).toEqual([
-      "github",
-      "stackexchange",
-    ]);
+    expect(getEnabledFetchers()).toEqual([githubFetcher, stackExchangeFetcher]);
 
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("FETCHER_WEB_ENABLED", "true");
-    expect(getEnabledFetchers().map((f) => f.source)).toEqual([
-      "github",
-      "stackexchange",
-    ]);
+    expect(getEnabledFetchers()).toEqual([githubFetcher, stackExchangeFetcher]);
+  });
+
+  it("toggles exaFetcher cleanly with EXA_API_KEY and FETCHER_EXA_ENABLED", () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("GITHUB_TOKEN", "");
+    vi.stubEnv("FETCHER_HN_ENABLED", "false");
+    vi.stubEnv("FETCHER_GITHUB_ENABLED", "false");
+    vi.stubEnv("FETCHER_STACKEXCHANGE_ENABLED", "false");
+    vi.stubEnv("FETCHER_WEB_ENABLED", "false");
+
+    vi.stubEnv("EXA_API_KEY", "");
+    expect(getEnabledFetchers()).toEqual([]);
+
+    vi.stubEnv("EXA_API_KEY", "exa-test-key");
+    expect(getEnabledFetchers()).toEqual([exaFetcher]);
+
+    vi.stubEnv("FETCHER_EXA_ENABLED", "false");
+    expect(getEnabledFetchers()).toEqual([]);
+
+    vi.stubEnv("FETCHER_EXA_ENABLED", "0");
+    expect(getEnabledFetchers()).toEqual([]);
+
+    vi.stubEnv("FETCHER_EXA_ENABLED", "true");
+    expect(getEnabledFetchers()).toEqual([exaFetcher]);
   });
 
   it("returns all fetchers from a provided registry without mutating it", () => {

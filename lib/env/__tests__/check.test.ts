@@ -25,10 +25,12 @@ function makeValidEnv(
     STRIPE_PRICE_THREE: "price_three_789012",
     GITHUB_TOKEN: "ghp_super_secret_github_token_abcd",
     STACKEXCHANGE_KEY: "se_super_secret_key_efgh",
+    EXA_API_KEY: "exa_super_secret_key_ijkl",
     FETCHER_HN_ENABLED: "true",
     FETCHER_GITHUB_ENABLED: "true",
     FETCHER_STACKEXCHANGE_ENABLED: "true",
     FETCHER_WEB_ENABLED: "true",
+    FETCHER_EXA_ENABLED: "true",
     ...overrides,
   };
 }
@@ -40,7 +42,7 @@ describe("checkEnvironment", () => {
     expect(report.ok).toBe(true);
     expect(report.errors).toHaveLength(0);
     expect(report.warnings).toHaveLength(0);
-    expect(report.items).toHaveLength(16);
+    expect(report.items).toHaveLength(18);
     expect(report.items.every((item) => item.status === "ok")).toBe(true);
   });
 
@@ -173,6 +175,31 @@ describe("checkEnvironment", () => {
     ).toBe("disabled");
   });
 
+  it("marks EXA_API_KEY as optional when unset and disabled when fetcher is disabled", () => {
+    const unsetReport = checkEnvironment(
+      makeValidEnv({ EXA_API_KEY: undefined })
+    );
+    expect(unsetReport.ok).toBe(true);
+    expect(unsetReport.errors).toHaveLength(0);
+    expect(unsetReport.warnings).toHaveLength(0);
+    expect(
+      unsetReport.items.find((i) => i.key === "EXA_API_KEY")?.status
+    ).toBe("optional");
+
+    const disabledReport = checkEnvironment(
+      makeValidEnv({
+        EXA_API_KEY: undefined,
+        FETCHER_EXA_ENABLED: "false",
+      })
+    );
+    expect(disabledReport.ok).toBe(true);
+    expect(disabledReport.errors).toHaveLength(0);
+    expect(disabledReport.warnings).toHaveLength(0);
+    expect(
+      disabledReport.items.find((i) => i.key === "EXA_API_KEY")?.status
+    ).toBe("disabled");
+  });
+
   it("never leaks any secret values in report data or formatEnvCheckReport output", () => {
     const secrets = {
       ANTHROPIC_API_KEY: "bad-prefix-SECRET_ANTHROPIC_9911",
@@ -187,6 +214,7 @@ describe("checkEnvironment", () => {
       STRIPE_PRICE_THREE: "bad_SECRET_PRICE_THREE_8899",
       GITHUB_TOKEN: "ghp_SECRET_GITHUB_TOKEN_1122",
       STACKEXCHANGE_KEY: "SECRET_STACKEXCHANGE_3344",
+      EXA_API_KEY: "SECRET_EXA_KEY_5566",
     };
 
     const report = checkEnvironment(secrets);

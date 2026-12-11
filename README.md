@@ -42,10 +42,12 @@ All environment variables are listed in `.env.example`:
 | `STRIPE_PRICE_THREE` | Stripe one-time Price ID for the 3-credit pack |
 | `GITHUB_TOKEN` | GitHub personal access token for REST issue search |
 | `STACKEXCHANGE_KEY` | Stack Exchange API v2.3 key |
+| `EXA_API_KEY` | Optional Exa API key for semantic web search |
 | `FETCHER_HN_ENABLED` | Toggle Hacker News fetcher (`true` / `false`) |
 | `FETCHER_GITHUB_ENABLED` | Toggle GitHub issues fetcher (`true` / `false`) |
 | `FETCHER_STACKEXCHANGE_ENABLED` | Toggle Stack Exchange fetcher (`true` / `false`) |
 | `FETCHER_WEB_ENABLED` | Toggle Claude web search fetcher (`true` / `false`) |
+| `FETCHER_EXA_ENABLED` | Toggle Exa semantic web search fetcher (`true` / `false`) |
 
 ## Supabase Migrations
 
@@ -89,7 +91,7 @@ This checks that required API keys, Supabase, Stripe, and Inngest variables are 
 1. Run `pnpm check:env` locally against your target environment values to confirm nothing is missing.
 2. Push this repository to GitHub (or your Git provider) and import it as a new project in Vercel.
 3. Set the Framework Preset to **Next.js** and install command to `pnpm install`.
-4. Add all 16 environment variables from `.env.example` in **Project Settings → Environment Variables** for Production (and Preview if desired).
+4. Add the environment variables from `.env.example` in **Project Settings → Environment Variables** for Production (and Preview if desired).
 5. Deploy the project.
 6. **Inngest**: Connect the Vercel integration in Inngest (or register `https://<your-domain>/api/inngest`) and verify `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` match.
 7. **Stripe**: Create a webhook endpoint pointing to `https://<your-domain>/api/stripe/webhook` subscribed to `checkout.session.completed`, and set its signing secret as `STRIPE_WEBHOOK_SECRET` in Vercel.
@@ -104,6 +106,7 @@ FETCHER_HN_ENABLED=false
 FETCHER_GITHUB_ENABLED=false
 FETCHER_STACKEXCHANGE_ENABLED=false
 FETCHER_WEB_ENABLED=false
+FETCHER_EXA_ENABLED=false
 ```
 
 ## Verification Commands

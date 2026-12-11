@@ -1,0 +1,82 @@
+{
+  "requestId": "exa-req-001",
+  "autopromptString": "struggling with manual invoice reconciliation alternatives",
+  "results": [
+    {
+      "id": "https://community.indiehackers.com/post/manual-invoice-reconciliation-pain-123",
+      "url": "https://community.indiehackers.com/post/manual-invoice-reconciliation-pain-123",
+      "title": "Spending 6 hours every Friday reconciling Stripe and QuickBooks invoices",
+      "author": "Maya Chen",
+      "publishedDate": "2026-11-28T14:20:00.000Z",
+      "text": "We process around 400 B2B invoices a month and every Friday our ops team manually matches wire transfers to Stripe payouts in spreadsheets. Looking for a lightweight tool that flags mismatches automatically."
+    },
+    {
+      "id": "https://forum.accountingops.io/t/automate-multi-currency-payouts/884",
+      "url": "https://forum.accountingops.io/t/automate-multi-currency-payouts/884",
+      "title": "Looking for an alternative to manual CSV payout matching",
+      "author": null,
+      "publishedDate": "2026-11-30T09:15:00.000Z",
+      "text": "",
+      "highlights": [
+        "Our finance lead wastes half a day exporting bank CSVs and matching them by hand.",
+        "Has anyone found a reliable alternative that supports multi-currency payouts?"
+      ]
+    },
+    {
+      "id": "https://www.reddit.com/r/SaaS/comments/abc123/invoice_pain/",
+      "url": "https://www.reddit.com/r/SaaS/comments/abc123/invoice_pain/",
+      "title": "Blocked Reddit thread",
+      "author": "u/founder",
+      "publishedDate": "2026-12-01T10:00:00.000Z",
+      "text": "This should be dropped by defense-in-depth domain filtering."
+    },
+    {
+      "id": "https://old.reddit.com/r/startups/comments/def456/billing/",
+      "url": "https://old.reddit.com/r/startups/comments/def456/billing/",
+      "title": "Blocked Reddit subdomain",
+      "author": "u/ops",
+      "publishedDate": "2026-12-01T11:00:00.000Z",
+      "text": "Subdomain of reddit.com should also be dropped."
+    },
+    {
+      "id": "https://www.linkedin.com/posts/someone-invoice-reconciliation",
+      "url": "https://www.linkedin.com/posts/someone-invoice-reconciliation",
+      "title": "Blocked LinkedIn post",
+      "author": "Jane Doe",
+      "publishedDate": "2026-12-02T12:00:00.000Z",
+      "text": "LinkedIn posts must never be collected."
+    },
+    {
+      "id": "https://x.com/founder/status/1234567890",
+      "url": "https://x.com/founder/status/1234567890",
+      "title": "Blocked X post",
+      "author": "@founder",
+      "publishedDate": "2026-12-02T13:00:00.000Z",
+      "text": "X posts must never be collected."
+    },
+    {
+      "id": "https://mobile.twitter.com/ops/status/9876543210",
+      "url": "https://mobile.twitter.com/ops/status/9876543210",
+      "title": "Blocked Twitter subdomain",
+      "author": "@ops",
+      "publishedDate": "2026-12-02T14:00:00.000Z",
+      "text": "Twitter subdomains must never be collected."
+    },
+    {
+      "id": "ftp://files.example.com/invoices.txt",
+      "url": "ftp://files.example.com/invoices.txt",
+      "title": "Non-HTTP URL",
+      "author": "bot",
+      "publishedDate": "2026-12-02T15:00:00.000Z",
+      "text": "Non-http URLs must be dropped."
+    },
+    {
+      "id": "https://blog.example.com/empty-body",
+      "url": "https://blog.example.com/empty-body",
+      "title": "Empty body item",
+      "author": "Author",
+      "publishedDate": "2026-12-02T16:00:00.000Z",
+      "text": "   "
+    }
+  ]
+}
