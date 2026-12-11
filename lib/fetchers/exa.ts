@@ -8,7 +8,35 @@ import { BLOCKED_DOMAINS, isBlockedHostname } from "./websearch";
 
 export const EXA_SEARCH_URL = "https://api.exa.ai/search";
 export const EXA_NUM_RESULTS = 15;
+export const EXA_HIGHLIGHTS_QUERY =
+  "first-person complaint, frustration, or request for an alternative tool";
+export const EXA_HIGHLIGHTS_NUM_SENTENCES = 4;
 const MS_PER_DAY = 86_400_000;
+
+const LISTICLE_TITLE_PATTERNS = [
+  /^(?:the\s+)?(?:\d+\s+)?best\s+/i,
+  /^(?:the\s+)?top\s+\d+\s+/i,
+  /^\d+\s+top\s+/i,
+];
+
+export function buildExaComplaintQuery(phrase: string): string {
+  const cleaned = phrase.trim();
+  if (!cleaned) {
+    return "";
+  }
+  return `Here is a forum thread, community post, or user review where someone complains and asks for help or an alternative because: "${cleaned}"`;
+}
+
+export function isListicleTitle(title: string | null): boolean {
+  if (!title) {
+    return false;
+  }
+  const trimmed = title.trim();
+  if (!trimmed) {
+    return false;
+  }
+  return LISTICLE_TITLE_PATTERNS.some((pattern) => pattern.test(trimmed));
+}
 
 export interface CreateExaFetcherOptions {
   fetchImpl?: typeof fetch;
@@ -61,23 +89,23 @@ function normalizeOptionalString(value: unknown): string | null {
 }
 
 function extractBodyText(item: ExaSearchResult): string {
-  if (typeof item.text === "string") {
-    const trimmed = item.text.trim();
-    if (trimmed.length > 0) {
-      return trimmed;
-    }
+  const highlights = Array.isArray(item.highlights)
+    ? item.highlights
+        .filter((h): h is string => typeof h === "string")
+        .map((h) => h.trim())
+        .filter((h) => h.length > 0)
+        .join("\n")
+    : "";
+
+  const text = typeof item.text === "string" ? item.text.trim() : "";
+
+  if (highlights && text) {
+    return text === highlights ? highlights : `${highlights}\n\n${text}`;
   }
-  if (Array.isArray(item.highlights)) {
-    const joined = item.highlights
-      .filter((h): h is string => typeof h === "string")
-      .map((h) => h.trim())
-      .filter((h) => h.length > 0)
-      .join("\n");
-    if (joined.length > 0) {
-      return joined;
-    }
+  if (highlights) {
+    return highlights;
   }
-  return "";
+  return text;
 }
 
 export function createExaFetcher(
@@ -141,13 +169,17 @@ export function createExaFetcher(
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              query,
-              type: "auto",
+              query: buildExaComplaintQuery(query),
+              type: "neural",
               numResults: EXA_NUM_RESULTS,
               startPublishedDate,
               excludeDomains: [...BLOCKED_DOMAINS],
               contents: {
                 text: { maxCharacters: MAX_CANDIDATE_TEXT_LENGTH },
+                highlights: {
+                  query: EXA_HIGHLIGHTS_QUERY,
+                  numSentences: EXA_HIGHLIGHTS_NUM_SENTENCES,
+                },
               },
             }),
           });
@@ -193,12 +225,16 @@ export function createExaFetcher(
             continue;
           }
 
+          const title = normalizeOptionalString(item.title);
+          if (isListicleTitle(title)) {
+            continue;
+          }
+
           const body = extractBodyText(item);
           if (!body) {
             continue;
           }
 
-          const title = normalizeOptionalString(item.title);
           const combined = title ? `${title}\n\n${body}` : body;
           const text = trimCandidateText(combined);
           if (!text) {
