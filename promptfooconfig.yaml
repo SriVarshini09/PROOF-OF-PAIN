@@ -1,0 +1,198 @@
+# Promptfoo CI Evaluation Config — Proof of Pain (Phase 0 Scaffold)
+# Run offline compliance/scoring benchmark via: pnpm eval:offline
+# Run live LLM prompt evals (Phase 1+ when ANTHROPIC_API_KEY is configured):
+#   npx promptfoo eval -c promptfooconfig.yaml
+
+description: "Proof of Pain — 20-URL Golden Eval Suite (ICP, Problem Statements & Verbatim Scoring)"
+
+prompts:
+  - |
+    You are evaluating commercial buyer demand for:
+    Product: {{name}} ({{url}})
+    Category: {{category}}
+    Description: {{description}}
+
+    Return strict JSON with:
+    - icp: { targetRole, companySize, category }
+    - problemStatements: array of 5 concise buyer-pain statements
+    - searchPhrases: array of non-social public forum search queries (no Reddit/LinkedIn/X queries)
+
+providers:
+  - id: anthropic:messages:claude-sonnet-4-20250514
+    config:
+      temperature: 0
+      max_tokens: 1024
+
+defaultTest:
+  assert:
+    - type: is-json
+    - type: javascript
+      value: |
+        const text = output.toLowerCase();
+        const blocked = ["reddit.com", "linkedin.com", "x.com", "twitter.com", "nitter."];
+        return !blocked.some((domain) => text.includes(domain));
+
+tests:
+  # 10 DevTools
+  - vars:
+      {
+        id: "dt-01",
+        category: "devtools",
+        name: "BranchDB",
+        url: "https://branchdb.example.com",
+        description: "Instant copy-on-write Postgres branching for every pull request.",
+      }
+  - vars:
+      {
+        id: "dt-02",
+        category: "devtools",
+        name: "FastRunner CI",
+        url: "https://fastrunner.example.com",
+        description: "Drop-in remote cache and bare-metal runners for GitHub Actions.",
+      }
+  - vars:
+      {
+        id: "dt-03",
+        category: "devtools",
+        name: "TraceLite APM",
+        url: "https://tracelite.example.com",
+        description: "Predictable-cost OpenTelemetry tracing for Kubernetes teams leaving Datadog.",
+      }
+  - vars:
+      {
+        id: "dt-04",
+        category: "devtools",
+        name: "DriftGuard IaC",
+        url: "https://driftguard.example.com",
+        description: "Automated Terraform state drift detection and safe PR remediation.",
+      }
+  - vars:
+      {
+        id: "dt-05",
+        category: "devtools",
+        name: "FlagShip Lite",
+        url: "https://flagshiplite.example.com",
+        description: "Self-hostable feature flags and progressive rollouts with flat pricing.",
+      }
+  - vars:
+      {
+        id: "dt-06",
+        category: "devtools",
+        name: "FlakeZero",
+        url: "https://flakezero.example.com",
+        description: "Automated Playwright flaky test quarantine and root-cause bisection.",
+      }
+  - vars:
+      {
+        id: "dt-07",
+        category: "devtools",
+        name: "SchemaDiff",
+        url: "https://schemadiff.example.com",
+        description: "Zero-downtime Postgres migration linter for Prisma and Drizzle.",
+      }
+  - vars:
+      {
+        id: "dt-08",
+        category: "devtools",
+        name: "DotEnvVault OSS",
+        url: "https://dotenvvault.example.com",
+        description: "Developer-friendly secret syncing across local, CI, and Vercel.",
+      }
+  - vars:
+      {
+        id: "dt-09",
+        category: "devtools",
+        name: "MockWire",
+        url: "https://mockwire.example.com",
+        description: "Deterministic webhook and third-party API replay for local dev.",
+      }
+  - vars:
+      {
+        id: "dt-10",
+        category: "devtools",
+        name: "KubeCostGuard",
+        url: "https://kubecostguard.example.com",
+        description: "Right-sizing alerts for idle EKS GPU and memory reservations.",
+      }
+  # 5 Technical B2B SaaS
+  - vars:
+      {
+        id: "saas-01",
+        category: "b2b_saas",
+        name: "MeterFlow Billing",
+        url: "https://meterflow.example.com",
+        description: "Usage-based metering and invoicing on top of Stripe for AI APIs.",
+      }
+  - vars:
+      {
+        id: "saas-02",
+        category: "b2b_saas",
+        name: "AuditReady SOC2",
+        url: "https://auditready.example.com",
+        description: "Continuous SOC 2 evidence collection for 10-50 person engineering orgs.",
+      }
+  - vars:
+      {
+        id: "saas-03",
+        category: "b2b_saas",
+        name: "HookRelay",
+        url: "https://hookrelay.example.com",
+        description: "Guaranteed webhook delivery, retries, and customer replay portals.",
+      }
+  - vars:
+      {
+        id: "saas-04",
+        category: "b2b_saas",
+        name: "SsoBridge",
+        url: "https://ssobridge.example.com",
+        description: "Flat-rate SAML SSO and SCIM directory sync for B2B SaaS startups.",
+      }
+  - vars:
+      {
+        id: "saas-05",
+        category: "b2b_saas",
+        name: "StatusPulse",
+        url: "https://statuspulse.example.com",
+        description: "Customer-specific SLA status pages wired directly to incident postmortems.",
+      }
+  # 5 Vague / Bad Ideas
+  - vars:
+      {
+        id: "bad-01",
+        category: "vague_or_bad",
+        name: "SynergyAI Everything",
+        url: "https://synergyai.example.com",
+        description: "An all-in-one AI operating system that revolutionizes productivity.",
+      }
+  - vars:
+      {
+        id: "bad-02",
+        category: "vague_or_bad",
+        name: "YetAnotherTodo",
+        url: "https://yetanothertodo.example.com",
+        description: "A minimalist checklist app with custom pastel themes.",
+      }
+  - vars:
+      {
+        id: "bad-03",
+        category: "vague_or_bad",
+        name: "ChainQuotes",
+        url: "https://chainquotes.example.com",
+        description: "Daily motivational quotes minted as collectible tokens.",
+      }
+  - vars:
+      {
+        id: "bad-04",
+        category: "vague_or_bad",
+        name: "VibeMetaverse",
+        url: "https://vibemetaverse.example.com",
+        description: "3D virtual office avatars for casual standups.",
+      }
+  - vars:
+      {
+        id: "bad-05",
+        category: "vague_or_bad",
+        name: "PromptMagicPro",
+        url: "https://promptmagicpro.example.com",
+        description: "A directory of 10,000 generic ChatGPT prompts for everyone.",
+      }
