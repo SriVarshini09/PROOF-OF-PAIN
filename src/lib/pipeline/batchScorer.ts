@@ -3,12 +3,8 @@ import { generateObject } from "ai";
 import { z } from "zod";
 import type { InferredIcp } from "@/db/schema";
 import { verifyEvidenceGate } from "@/lib/compliance/quoteVerifier";
-import {
-  calculateLeadRank,
-  type BudgetTier,
-  type IntentType,
-  type LeadRankBreakdown,
-} from "@/lib/scoring/leadRank";
+import { calculateCalibratedLeadRank, type CalibrationModel } from "@/lib/scoring/calibratedRank";
+import { type BudgetTier, type IntentType, type LeadRankBreakdown } from "@/lib/scoring/leadRank";
 import { getEnv } from "@/lib/env";
 import type { PrefilteredCandidate } from "./prefilter";
 
@@ -63,6 +59,7 @@ export interface ProgressiveScoringContext {
   productName: string;
   icp?: InferredIcp | null;
   problemStatements: Array<{ id: string; statement: string }>;
+  calibrationModel?: CalibrationModel | null;
   now?: Date;
 }
 
@@ -199,7 +196,8 @@ export function verifyAndRankBatch(
   batch: PrefilteredCandidate[],
   scoredItems: BatchScoredItem[],
   batchIndex: number,
-  now: Date = new Date()
+  now: Date = new Date(),
+  calibrationModel?: CalibrationModel | null
 ): { verified: VerifiedEvidenceRecord[]; stats: BatchVerificationStats } {
   const verified: VerifiedEvidenceRecord[] = [];
   const dropReasons: Record<string, number> = {};
@@ -232,15 +230,19 @@ export function verifyAndRankBatch(
     }
 
     const ageDays = gate.ageDays ?? candidate.ageDays;
-    const breakdown = calculateLeadRank({
-      painScore: item.painScore,
-      budgetTier: item.budgetTier,
-      intentType: item.intentType,
-      ageDays,
-      isReplyFriendlyThread: candidate.isReplyFriendlyThread,
-      hasPublicAuthorLink: Boolean(candidate.authorPublicLink),
-      isLockedOrArchivedThread: candidate.isLockedOrArchivedThread,
-    });
+    const breakdown = calculateCalibratedLeadRank(
+      {
+        source: candidate.source,
+        painScore: item.painScore,
+        budgetTier: item.budgetTier,
+        intentType: item.intentType,
+        ageDays,
+        isReplyFriendlyThread: candidate.isReplyFriendlyThread,
+        hasPublicAuthorLink: Boolean(candidate.authorPublicLink),
+        isLockedOrArchivedThread: candidate.isLockedOrArchivedThread,
+      },
+      calibrationModel
+    );
 
     verified.push({
       candidate,
@@ -294,7 +296,7 @@ export async function runProgressiveBatchScoring(
     const scored = options.scorer
       ? await options.scorer(batch, context, batchIndex)
       : await scoreSingleBatchWithHaiku(batch, context, options);
-    const result = verifyAndRankBatch(batch, scored, batchIndex, now);
+    const result = verifyAndRankBatch(batch, scored, batchIndex, now, context.calibrationModel);
     if (options.onBatchVerified) {
       await options.onBatchVerified(result.verified, result.stats);
     }
