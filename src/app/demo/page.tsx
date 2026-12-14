@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { DemoExplorer } from "@/components/DemoExplorer";
+import { FlagshipDossiersSection } from "@/components/FlagshipDossiersSection";
 import { Button } from "@/components/ui/button";
 import { buildDemoScanFixture } from "@/lib/demo/sampleScan";
 
@@ -39,8 +40,9 @@ export default function DemoPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-6">
         <DemoExplorer fixture={fixture} />
+        <FlagshipDossiersSection compact />
       </main>
     </div>
   );

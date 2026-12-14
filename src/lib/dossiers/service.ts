@@ -15,6 +15,7 @@ import {
   type Scan,
   type Workspace,
 } from "@/db";
+import { getFlagshipDossierBySlug } from "@/lib/demo/flagshipDossiers";
 import { computeBudgetProofMatrix, type BudgetProofMatrixSummary } from "@/lib/scoring/matrix";
 import type { BudgetTier, IntentType } from "@/lib/scoring/leadRank";
 
@@ -102,12 +103,31 @@ export function computeAnonymizedTrackerStats(
 }
 
 export async function loadDossierBySlug(
-  db: Database,
+  db: Database | null,
   slug: string,
   options: { viewerWorkspaceId?: string | null; incrementViews?: boolean } = {}
 ): Promise<LoadDossierResult> {
-  const [dossierRow] = await db.select().from(dossiers).where(eq(dossiers.slug, slug)).limit(1);
+  if (!db) {
+    const flagship = getFlagshipDossierBySlug(slug);
+    return flagship ? { status: "ok", data: flagship } : { status: "not_found" };
+  }
+
+  let dossierRow: Dossier | undefined;
+  try {
+    [dossierRow] = await db.select().from(dossiers).where(eq(dossiers.slug, slug)).limit(1);
+  } catch (err) {
+    const flagship = getFlagshipDossierBySlug(slug);
+    if (flagship) {
+      return { status: "ok", data: flagship };
+    }
+    throw err;
+  }
+
   if (!dossierRow) {
+    const flagship = getFlagshipDossierBySlug(slug);
+    if (flagship) {
+      return { status: "ok", data: flagship };
+    }
     return { status: "not_found" };
   }
 

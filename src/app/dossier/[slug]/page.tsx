@@ -109,7 +109,12 @@ export async function generateMetadata({
   const ogImageUrl = `${appUrl}/api/og/dossier/${encodeURIComponent(slug)}`;
 
   try {
-    const db = getDb();
+    let db = null;
+    try {
+      db = getDb();
+    } catch {
+      db = null;
+    }
     const loaded = await loadDossierBySlug(db, slug, { incrementViews: false });
     if (loaded.status === "ok") {
       const { product, scan, whiteLabel } = loaded.data;
@@ -156,7 +161,12 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const viewerWorkspaceId = await resolveViewerWorkspaceId();
 
-  const db = getDb();
+  let db = null;
+  try {
+    db = getDb();
+  } catch {
+    db = null;
+  }
   const loaded = await loadDossierBySlug(db, slug, {
     viewerWorkspaceId,
     incrementViews: true,

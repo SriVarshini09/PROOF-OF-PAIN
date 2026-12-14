@@ -22,7 +22,12 @@ export async function GET(_request: Request, context: { params: Promise<{ slug: 
   let whiteLabel = false;
 
   try {
-    const db = getDb();
+    let db = null;
+    try {
+      db = getDb();
+    } catch {
+      db = null;
+    }
     const loaded = await loadDossierBySlug(db, slug, { incrementViews: false });
     if (loaded.status === "ok") {
       productName = loaded.data.product.name;
