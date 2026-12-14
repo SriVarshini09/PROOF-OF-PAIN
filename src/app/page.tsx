@@ -1,49 +1,62 @@
-import { ShieldCheck, Database, Scale, FlaskConical } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ShieldCheck, Radar, Scale, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const GUARDRAILS = [
+const HIGHLIGHTS = [
   {
-    icon: ShieldCheck,
-    title: "Compliance Core",
+    icon: Radar,
+    title: "4 Public Non-Social Connectors",
     description:
-      "SSRF-safe URL reader, hard social-domain + mirror-proxy blocklist, zero-PII scrubber, and normalized verbatim quote lock.",
+      "Exa Search (+ Tavily fallback), Hacker News Algolia, GitHub GraphQL (with Competitor Issue Graveyard), and Stack Exchange v2.3.",
   },
   {
-    icon: Database,
-    title: "12-Table Drizzle + pgvector Schema",
+    icon: ShieldCheck,
+    title: "Verbatim Quote Lock & Zero PII",
     description:
-      "Workspaces, products, competitors, scans, evidence items with vector(1536), pain clusters, homepage audits, outreach drafts, dossiers, and radar schedules.",
+      "7-stage zero-cost pre-filter, semantic cosine deduplication, PII redaction, and normalized substring verification on every quote.",
   },
   {
     icon: Scale,
-    title: "Deterministic Verdict Engine",
+    title: "Budget-Proof 2x2 Matrix & Verdict",
     description:
-      "Pure TypeScript Lead Rank (0-100) and Go / Go (Hobby-Risk Warning) / Maybe / Rethink / Partial Scan math with source-health protection.",
+      "Deterministic TypeScript Lead Rank (0-100) and Go / Hobby-Risk / Maybe / Rethink / Partial Scan math separating Funded Pain from Hobby Traps.",
   },
   {
-    icon: FlaskConical,
-    title: "20-URL Golden Eval Harness",
+    icon: Sparkles,
+    title: "Progressive Batch-1 Streaming",
     description:
-      "Offline compliance and scoring benchmark across 10 DevTools, 5 Technical B2B SaaS, and 5 vague/bad ideas with Promptfoo CI config.",
+      "Inngest durable workflow streams first verified proof cards via Supabase Realtime in ~12-15s with clean CSV and Markdown exports.",
   },
 ] as const;
 
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col justify-center gap-10 px-6 py-16">
-      <div className="space-y-4">
-        <Badge variant="secondary">Phase 0 Foundations</Badge>
+      <div className="space-y-5">
+        <Badge variant="secondary">Commercial Demand &amp; Buyer-Intent Engine</Badge>
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Proof of Pain</h1>
         <p className="text-muted-foreground max-w-2xl text-lg">
-          Commercial Demand &amp; Buyer-Intent Engine for B2B SaaS, DevTools, and AI founders.
-          Strictly public non-social buyer venues, zero PII persistence, verbatim quote
-          verification, and deterministic verdict math.
+          Verify commercial demand before you build. Scan public non-social buyer venues from the
+          last 90 days, verify every quote verbatim, score both Pain and Budget Proof, and get a
+          deterministic Go / Maybe / Rethink verdict.
         </p>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Button asChild size="lg">
+            <Link href="/app/new">
+              Start a Demand Scan
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
+          <span className="text-muted-foreground text-xs">
+            No social scraping · Zero PII persisted · Verbatim quotes only
+          </span>
+        </div>
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        {GUARDRAILS.map(({ icon: Icon, title, description }) => (
+        {HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
           <Card key={title}>
             <CardHeader>
               <div className="bg-secondary mb-2 flex size-9 items-center justify-center rounded-lg">
