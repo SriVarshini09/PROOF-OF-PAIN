@@ -1,38 +1,14 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
-import {
-  conversations,
-  evidenceItems,
-  getDb,
-  problemStatements,
-  products,
-  scans,
-  workspaces,
-} from "@/db";
+import { conversations, evidenceItems, getDb, problemStatements, products, scans } from "@/db";
+import { resolveActiveWorkspace } from "@/lib/auth";
 import { computeFollowUpSchedule, computeWeeklyGoalProgress } from "@/lib/tracker/conversations";
 import { createConversationRequestSchema } from "@/lib/validation/scanSchemas";
 
-const VISITOR_COOKIE_NAME = "pop_visitor_id";
-
-function hashVisitorToken(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
-
 export async function GET(request: NextRequest) {
   const db = getDb();
-  const visitorToken = request.cookies.get(VISITOR_COOKIE_NAME)?.value;
-
-  let workspaceId: string | null = null;
-  if (visitorToken) {
-    const hash = hashVisitorToken(visitorToken);
-    const [ws] = await db
-      .select({ id: workspaces.id })
-      .from(workspaces)
-      .where(eq(workspaces.visitorTokenHash, hash))
-      .limit(1);
-    workspaceId = ws?.id ?? null;
-  }
+  const ctx = await resolveActiveWorkspace(request, db);
+  const workspaceId = ctx.workspace?.id ?? null;
 
   if (!workspaceId) {
     return NextResponse.json({
