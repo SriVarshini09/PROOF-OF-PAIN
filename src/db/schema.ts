@@ -73,6 +73,7 @@ export interface InferredIcp {
   category: string;
   coreValueProp: string;
   painHypotheses: string[];
+  outreachTone?: string;
 }
 
 export interface SourceHealthEntry {
