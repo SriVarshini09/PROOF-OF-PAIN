@@ -3,7 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Clock, CreditCard, LogIn, LogOut, MessageSquareText, Plus, User } from "lucide-react";
+import {
+  Clock,
+  CreditCard,
+  LogIn,
+  LogOut,
+  MessageSquareText,
+  Plus,
+  Radar,
+  User,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -57,6 +66,7 @@ export function AppTopNav() {
     { href: "/app/new", label: "New Scan", icon: Plus },
     { href: "/app/history", label: "History", icon: Clock },
     { href: "/app/tracker", label: "Tracker", icon: MessageSquareText },
+    { href: "/app/radar", label: "Radar", icon: Radar },
     { href: "/pricing", label: "Pricing", icon: CreditCard },
   ] as const;
 
