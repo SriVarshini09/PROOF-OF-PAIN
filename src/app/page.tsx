@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { FlagshipDossiersSection } from "@/components/FlagshipDossiersSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -234,6 +235,9 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
+        {/* Live Proof Dossiers */}
+        <FlagshipDossiersSection />
 
         {/* Bottom CTA */}
         <section className="bg-secondary/50 flex flex-wrap items-center justify-between gap-6 rounded-2xl border p-8">

@@ -21,10 +21,17 @@ export async function GET(request: NextRequest, context: { params: Promise<{ slu
     return NextResponse.json({ error: "Invalid dossier slug" }, { status: 400 });
   }
 
-  const db = getDb();
-  const viewerCtx = await resolveActiveWorkspace(request, db);
+  let db = null;
+  let viewerWorkspaceId: string | null = null;
+  try {
+    db = getDb();
+    const viewerCtx = await resolveActiveWorkspace(request, db);
+    viewerWorkspaceId = viewerCtx.workspace?.id ?? null;
+  } catch {
+    db = null;
+  }
   const result = await loadDossierBySlug(db, slug, {
-    viewerWorkspaceId: viewerCtx.workspace?.id ?? null,
+    viewerWorkspaceId,
     incrementViews: false,
   });
 
