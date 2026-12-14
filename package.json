@@ -20,10 +20,15 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/openai": "^4.0.134",
     "@mozilla/readability": "^0.6.0",
     "@radix-ui/react-slot": "^1.2.4",
+    "@sentry/nextjs": "^11.27.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@upstash/ratelimit": "^2.0.7",
     "@upstash/redis": "^1.36.0",
+    "ai": "^7.1.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
@@ -38,8 +43,7 @@
     "react-dom": "^19.2.3",
     "tailwind-merge": "^3.4.0",
     "turndown": "^7.2.5",
-    "zod": "^4.3.5",
-    "@sentry/nextjs": "^11.27.0"
+    "zod": "^4.3.5"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
