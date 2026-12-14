@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Quote,
   DollarSign,
+  Lock,
   MessageSquarePlus,
   Sparkles,
 } from "lucide-react";
@@ -23,7 +24,9 @@ import {
 import { HomepageAuditTab } from "@/components/HomepageAuditTab";
 import { OutreachDraftPanel } from "@/components/OutreachDraftPanel";
 import { PainClustersSummary } from "@/components/PainClustersSummary";
+import { ShareDossierPanel } from "@/components/ShareDossierPanel";
 import { SourceHealthBar } from "@/components/SourceHealthBar";
+import { applyPlanGatingToScan, getPlanEntitlements } from "@/lib/billing/plans";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +93,8 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
     homepageAudit,
     outreachDrafts,
     conversations,
+    dossier,
+    workspacePlanTier,
     matrix,
     isLoading,
     error,
@@ -97,6 +102,7 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
     refresh,
     setEvidenceDrafts,
     setEvidenceConversation,
+    setDossier,
   } = useScanStream(scanId);
 
   const [activeTab, setActiveTab] = useState<SearchTab>("proof");
@@ -158,10 +164,14 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
     minPain,
   ]);
 
-  const handleRetryScan = async () => {
+  const handleRetryScan = async (forceFresh = false) => {
     setIsRetrying(true);
     try {
-      await fetch(`/api/scans/${encodeURIComponent(scanId)}/run`, { method: "POST" });
+      await fetch(`/api/scans/${encodeURIComponent(scanId)}/run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forceFresh }),
+      });
       await refresh();
     } finally {
       setIsRetrying(false);
@@ -208,6 +218,12 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
 
   const verdictStyle = scan.verdict ? VERDICT_STYLES[scan.verdict] : null;
   const defaultTone = product?.inferredIcpJson?.outreachTone ?? "helpful_direct";
+  const entitlements = getPlanEntitlements(workspacePlanTier);
+  const gatedView = applyPlanGatingToScan({
+    planTier: workspacePlanTier,
+    evidence: filteredEvidence,
+    homepageAudit,
+  });
 
   return (
     <div className="space-y-6">
@@ -216,6 +232,9 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">Step 3 of 3 · Verified Demand</Badge>
+            <Badge variant="outline" className="uppercase">
+              {workspacePlanTier} plan
+            </Badge>
             {isRunning ? (
               <Badge variant="outline" className="gap-1">
                 <Loader2 className="size-3 animate-spin" />
@@ -230,6 +249,16 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleRetryScan(true)}
+            disabled={isRetrying || isRunning}
+          >
+            <RefreshCw className={`size-4 ${isRetrying ? "animate-spin" : ""}`} />
+            Force Fresh Scan
+          </Button>
           <Button asChild variant="outline" size="sm">
             <Link href={`/app/search/${scanId}/problems`}>Edit Problems</Link>
           </Button>
@@ -247,6 +276,14 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
           </Button>
         </div>
       </div>
+
+      {/* Share Validation Dossier Panel */}
+      <ShareDossierPanel
+        scanId={scanId}
+        initialDossier={dossier}
+        canShareDossier={entitlements.canShareDossier}
+        onDossierChange={setDossier}
+      />
 
       {/* Tab Navigation */}
       <div className="border-b" role="tablist" aria-label="Scan result sections">
@@ -295,7 +332,28 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
       </div>
 
       {activeTab === "homepage_audit" ? (
-        <HomepageAuditTab audit={homepageAudit} evidenceById={evidenceById} isRunning={isRunning} />
+        <div className="space-y-4">
+          {gatedView.isCopyAuditPreview ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+              <div className="flex items-center gap-2">
+                <Lock className="size-4 shrink-0" />
+                <span>
+                  <strong>Free Plan Preview:</strong> Showing 1 headline rewrite &amp; 1 mismatch.
+                  Unlock {gatedView.hiddenCopyAuditCount} additional quote-cited rewrites,
+                  mismatches, and incumbent objections with Validation Pack ($29).
+                </span>
+              </div>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/pricing">Unlock Full Copy Audit</Link>
+              </Button>
+            </div>
+          ) : null}
+          <HomepageAuditTab
+            audit={gatedView.gatedHomepageAudit}
+            evidenceById={evidenceById}
+            isRunning={isRunning}
+          />
+        </div>
       ) : activeTab === "graveyard" ? (
         <CompetitorGraveyardTab
           competitors={competitors}
@@ -338,7 +396,7 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={handleRetryScan}
+                      onClick={() => void handleRetryScan(false)}
                       disabled={isRetrying}
                     >
                       <RefreshCw className={`size-4 ${isRetrying ? "animate-spin" : ""}`} />
@@ -365,7 +423,12 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
                 </div>
               </div>
               {scan.status === "draft" ? (
-                <Button type="button" size="sm" onClick={handleRetryScan} disabled={isRetrying}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void handleRetryScan(false)}
+                  disabled={isRetrying}
+                >
                   Run Scan Now
                 </Button>
               ) : null}
@@ -473,7 +536,7 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
                 </CardContent>
               </Card>
             ) : (
-              filteredEvidence.map((item) => {
+              gatedView.visibleEvidence.map((item) => {
                 const quadrant = classifyBudgetProofQuadrant({
                   painScore: item.painScore,
                   budgetTier: item.budgetTier,
@@ -588,6 +651,26 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
                 );
               })
             )}
+            {gatedView.isEvidenceGated ? (
+              <Card className="border-amber-300 bg-amber-50/70">
+                <CardContent className="flex flex-wrap items-center justify-between gap-4 py-5">
+                  <div className="space-y-1 text-amber-950">
+                    <div className="flex items-center gap-2 text-sm font-semibold">
+                      <Lock className="size-4" />
+                      {gatedView.hiddenEvidenceCount} more verified buyer proofs available
+                    </div>
+                    <p className="text-xs opacity-90">
+                      Free plan shows the full deterministic verdict plus your top 5 ranked proofs.
+                      Upgrade to Validation Pack ($29 one-time) to unlock all proofs, full Homepage
+                      Copy Audit, and public Validation Dossiers.
+                    </p>
+                  </div>
+                  <Button asChild size="sm">
+                    <Link href="/pricing">Upgrade to Unlock All Proofs</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
           </section>
         </div>
       )}
