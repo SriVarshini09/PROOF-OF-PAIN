@@ -1,8 +1,11 @@
-import { eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import {
   competitors,
   evidenceItems,
   getDb,
+  homepageAudits,
+  outreachDrafts,
+  painClusters,
   problemStatements,
   products,
   scans,
@@ -12,7 +15,11 @@ import { fetchAllSources } from "@/lib/connectors";
 import { computeAgeDays } from "@/lib/compliance/quoteVerifier";
 import {
   DEFAULT_BATCH_SIZE,
+  DEFAULT_MAX_DRAFT_LEADS,
   chunkCandidates,
+  clusterPainThemes,
+  generateOutreachDraftsForScan,
+  runHomepageAudit,
   runPrefilterPipeline,
   runProgressiveBatchScoring,
   type VerifiedEvidenceRecord,
@@ -98,6 +105,7 @@ export const scanRunFunction = inngest.createFunction(
         scanId: scanRow.id,
         productId: productRow.id,
         productName: productRow.name,
+        rawHomepageMd: productRow.rawHomepageMd,
         icp: productRow.inferredIcpJson,
         problems: problemRows.map((p) => ({
           id: p.id,
@@ -200,7 +208,7 @@ export const scanRunFunction = inngest.createFunction(
       };
     });
 
-    // Step D: Deterministic verdict + update scans row
+    // Step D: Deterministic verdict + persist verdict immediately
     const finalVerdict = await step.run("step-d-compute-verdict", async () => {
       const db = getDb();
       const persistedEvidence = await db
@@ -223,17 +231,157 @@ export const scanRunFunction = inngest.createFunction(
       await db
         .update(scans)
         .set({
-          status: verdictResult.isPartial ? "partial" : "completed",
           isPartial: verdictResult.isPartial,
           verdict: verdictResult.verdict,
           strongCount: verdictResult.strongCount,
           fundedCount: verdictResult.fundedCount,
           costCents: totalCostCents,
-          completedAt: now,
         })
         .where(eq(scans.id, context.scanId));
 
       return verdictResult;
+    });
+
+    // Step E: Parallel fault-tolerant synthesis (Pain Clusters, Homepage Audit, Two-Mode Drafts)
+    // Failures in any Step E branch are isolated so the Step D verdict is never lost.
+    const [clustersOutcome, auditOutcome, draftsOutcome] = await Promise.allSettled([
+      step.run("step-e1-pain-clusters", async () => {
+        try {
+          const db = getDb();
+          const persisted = await db
+            .select()
+            .from(evidenceItems)
+            .where(eq(evidenceItems.scanId, context.scanId))
+            .orderBy(desc(evidenceItems.leadRank));
+
+          const clusters = await clusterPainThemes(persisted, {
+            productName: context.productName,
+          });
+
+          await db.delete(painClusters).where(eq(painClusters.scanId, context.scanId));
+          if (clusters.length > 0) {
+            await db.insert(painClusters).values(
+              clusters.map((c) => ({
+                scanId: context.scanId,
+                label: c.label,
+                summary: c.summary,
+                evidenceIdsJson: c.evidenceIds,
+                fundedRatio: c.fundedRatio,
+              }))
+            );
+          }
+          return { ok: true, clusterCount: clusters.length };
+        } catch (err) {
+          return {
+            ok: false,
+            clusterCount: 0,
+            error: err instanceof Error ? err.message : "Pain clustering failed",
+          };
+        }
+      }),
+      step.run("step-e2-homepage-audit", async () => {
+        try {
+          const db = getDb();
+          const persisted = await db
+            .select()
+            .from(evidenceItems)
+            .where(eq(evidenceItems.scanId, context.scanId))
+            .orderBy(desc(evidenceItems.leadRank));
+
+          const audit = await runHomepageAudit({
+            productName: context.productName,
+            rawHomepageMd: context.rawHomepageMd,
+            icp: context.icp,
+            evidence: persisted,
+          });
+
+          if (!audit) {
+            return { ok: true, skipped: true };
+          }
+
+          await db
+            .insert(homepageAudits)
+            .values({
+              scanId: context.scanId,
+              mismatchesJson: audit.mismatches,
+              heroRewritesJson: audit.heroRewrites,
+              objectionsJson: audit.objections,
+            })
+            .onConflictDoUpdate({
+              target: homepageAudits.scanId,
+              set: {
+                mismatchesJson: audit.mismatches,
+                heroRewritesJson: audit.heroRewrites,
+                objectionsJson: audit.objections,
+              },
+            });
+
+          return {
+            ok: true,
+            skipped: false,
+            mismatchesCount: audit.mismatches.length,
+            heroRewritesCount: audit.heroRewrites.length,
+            objectionsCount: audit.objections.length,
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            skipped: false,
+            error: err instanceof Error ? err.message : "Homepage audit failed",
+          };
+        }
+      }),
+      step.run("step-e3-outreach-drafts", async () => {
+        try {
+          const db = getDb();
+          const topEvidence = await db
+            .select()
+            .from(evidenceItems)
+            .where(eq(evidenceItems.scanId, context.scanId))
+            .orderBy(desc(evidenceItems.leadRank))
+            .limit(DEFAULT_MAX_DRAFT_LEADS);
+
+          if (topEvidence.length === 0) {
+            return { ok: true, draftsCount: 0 };
+          }
+
+          const drafts = await generateOutreachDraftsForScan(topEvidence, {
+            productName: context.productName,
+            icp: context.icp,
+            tone: context.icp?.outreachTone,
+            maxLeads: DEFAULT_MAX_DRAFT_LEADS,
+          });
+
+          const evidenceIds = topEvidence.map((item) => item.id);
+          await db
+            .delete(outreachDrafts)
+            .where(inArray(outreachDrafts.evidenceItemId, evidenceIds));
+
+          if (drafts.length > 0) {
+            await db.insert(outreachDrafts).values(drafts);
+          }
+
+          return { ok: true, draftsCount: drafts.length };
+        } catch (err) {
+          return {
+            ok: false,
+            draftsCount: 0,
+            error: err instanceof Error ? err.message : "Outreach draft generation failed",
+          };
+        }
+      }),
+    ]);
+
+    // Mark scan terminal (completed or partial) after Step E settles
+    await step.run("step-e-finalize-scan", async () => {
+      const db = getDb();
+      await db
+        .update(scans)
+        .set({
+          status: finalVerdict.isPartial ? "partial" : "completed",
+          completedAt: new Date(),
+        })
+        .where(eq(scans.id, context.scanId));
     });
 
     return {
@@ -242,6 +390,12 @@ export const scanRunFunction = inngest.createFunction(
       batch1Verified: batch1Summary.verifiedCount,
       remainingVerified: remainingSummary.verifiedCount,
       verdict: finalVerdict,
+      stepE: {
+        painClusters:
+          clustersOutcome.status === "fulfilled" ? clustersOutcome.value : { ok: false },
+        homepageAudit: auditOutcome.status === "fulfilled" ? auditOutcome.value : { ok: false },
+        outreachDrafts: draftsOutcome.status === "fulfilled" ? draftsOutcome.value : { ok: false },
+      },
     };
   }
 );
