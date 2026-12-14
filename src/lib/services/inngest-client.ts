@@ -12,12 +12,22 @@ export const radarTickEventDataSchema = z.object({
   productId: z.string().uuid(),
 });
 
+export const radarRunEventDataSchema = z.object({
+  scheduleId: z.string().uuid(),
+  productId: z.string().uuid().optional(),
+  recipientEmail: z.string().email().optional(),
+  force: z.boolean().optional(),
+});
+
 export type ProofOfPainEvents = {
   "scan/run": {
     data: z.infer<typeof scanRunEventDataSchema>;
   };
   "radar/tick": {
     data: z.infer<typeof radarTickEventDataSchema>;
+  };
+  "radar/run": {
+    data: z.infer<typeof radarRunEventDataSchema>;
   };
 };
 

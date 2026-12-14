@@ -1,6 +1,8 @@
+import { radarDispatchFunction, radarRunFunction } from "@/lib/inngest/radarCron";
 import { scanRunFunction } from "@/lib/inngest/scanRun";
 import {
   inngest,
+  radarRunEventDataSchema,
   radarTickEventDataSchema,
   scanRunEventDataSchema,
   type ProofOfPainEvents,
@@ -8,10 +10,13 @@ import {
 
 export {
   inngest,
+  radarDispatchFunction,
+  radarRunEventDataSchema,
+  radarRunFunction,
   radarTickEventDataSchema,
   scanRunEventDataSchema,
   scanRunFunction,
   type ProofOfPainEvents,
 };
 
-export const inngestFunctions = [scanRunFunction];
+export const inngestFunctions = [scanRunFunction, radarDispatchFunction, radarRunFunction];
