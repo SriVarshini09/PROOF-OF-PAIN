@@ -5,6 +5,7 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from "@supaba
 import type {
   Competitor,
   Conversation,
+  Dossier,
   HomepageAudit,
   InferredIcp,
   OutreachDraft,
@@ -12,6 +13,7 @@ import type {
   ProblemStatement,
   SourceHealthEntry,
 } from "@/db/schema";
+import type { PlanTier } from "@/lib/billing/plans";
 import type { BudgetTier, IntentType } from "@/lib/scoring/leadRank";
 import { computeBudgetProofMatrix, type BudgetProofMatrixSummary } from "@/lib/scoring/matrix";
 import type { VerdictCode } from "@/lib/scoring/verdict";
@@ -65,6 +67,8 @@ export interface ScanStreamData {
   homepageAudit: HomepageAudit | null;
   outreachDrafts: Record<string, OutreachDraft[]>;
   conversations: Record<string, Conversation>;
+  dossier: Dossier | null;
+  workspacePlanTier: PlanTier;
   matrix: BudgetProofMatrixSummary;
   isLoading: boolean;
   error: string | null;
@@ -72,6 +76,7 @@ export interface ScanStreamData {
   refresh: () => Promise<void>;
   setEvidenceDrafts: (evidenceId: string, drafts: OutreachDraft[]) => void;
   setEvidenceConversation: (evidenceId: string, conversation: Conversation) => void;
+  setDossier: (dossier: Dossier | null) => void;
 }
 
 interface ScanApiResponse {
@@ -84,6 +89,8 @@ interface ScanApiResponse {
   homepageAudit?: HomepageAudit | null;
   outreachDrafts?: Record<string, OutreachDraft[]>;
   conversations?: Record<string, Conversation>;
+  dossier?: Dossier | null;
+  workspacePlanTier?: PlanTier;
 }
 
 const TERMINAL_STATUSES = new Set(["completed", "partial", "failed"]);
@@ -170,6 +177,8 @@ export function useScanStream(scanId: string): ScanStreamData {
   const [homepageAudit, setHomepageAudit] = useState<HomepageAudit | null>(null);
   const [outreachDrafts, setOutreachDrafts] = useState<Record<string, OutreachDraft[]>>({});
   const [conversations, setConversations] = useState<Record<string, Conversation>>({});
+  const [dossier, setDossier] = useState<Dossier | null>(null);
+  const [workspacePlanTier, setWorkspacePlanTier] = useState<PlanTier>("free");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [streamMode, setStreamMode] = useState<"realtime" | "polling" | "idle">(() =>
@@ -188,6 +197,8 @@ export function useScanStream(scanId: string): ScanStreamData {
     setHomepageAudit(data.homepageAudit ?? null);
     setOutreachDrafts(data.outreachDrafts ?? {});
     setConversations(data.conversations ?? {});
+    setDossier(data.dossier ?? null);
+    setWorkspacePlanTier(data.workspacePlanTier ?? "free");
     setError(null);
     if (TERMINAL_STATUSES.has(data.scan.status)) {
       setStreamMode("idle");
@@ -340,6 +351,8 @@ export function useScanStream(scanId: string): ScanStreamData {
     homepageAudit,
     outreachDrafts,
     conversations,
+    dossier,
+    workspacePlanTier,
     matrix,
     isLoading,
     error,
@@ -347,5 +360,6 @@ export function useScanStream(scanId: string): ScanStreamData {
     refresh,
     setEvidenceDrafts,
     setEvidenceConversation,
+    setDossier,
   };
 }

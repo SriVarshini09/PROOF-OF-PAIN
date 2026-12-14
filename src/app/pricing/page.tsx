@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ShieldCheck } from "lucide-react";
+import { PricingGrid } from "@/components/PricingGrid";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = {
+  title: "Pricing — Proof of Pain",
+  description:
+    "Start with 1 free Turnstile-protected demand check. Upgrade to Validation Pack ($29 one-time), Growth / Radar ($49/mo), or Studio / Agency ($149/mo).",
+};
+
+export default function PricingPage() {
+  return (
+    <div className="min-h-screen">
+      <header className="bg-card/80 sticky top-0 z-20 border-b backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-bold">
+              PP
+            </span>
+            <span>Proof of Pain</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/demo">Interactive Demo</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/app/history">History</Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href="/app/new">New Scan</Link>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-10 px-4 py-12 sm:px-6">
+        <div className="mx-auto max-w-2xl space-y-3 text-center">
+          <Badge variant="secondary">Transparent Merchant-of-Record Billing</Badge>
+          <h1 className="text-4xl font-bold tracking-tight">
+            Validate demand once, or track switching buyers every week
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Global VAT, GST, and sales tax handled automatically via Polar.sh / Paddle. Start with 1
+            free anonymous check—claim your workspace anytime without losing a single scan.
+          </p>
+        </div>
+
+        <PricingGrid />
+
+        <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-6 border-t pt-8 text-xs">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="size-4" />
+            Partial scans retry for free—never penalized
+          </span>
+          <span>·</span>
+          <span>24-hour canonical URL cache included</span>
+          <span>·</span>
+          <Link href="/privacy" className="hover:text-foreground underline underline-offset-4">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="hover:text-foreground underline underline-offset-4">
+            Terms of Service
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -39,8 +39,10 @@ function NewScanForm() {
   });
   const [competitors, setCompetitors] = useState<CompetitorDraft[]>([]);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [forceFresh, setForceFresh] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gateAction, setGateAction] = useState<"auth" | "upgrade" | null>(null);
 
   const handleTurnstileToken = useCallback((token: string | null) => {
     setTurnstileToken(token);
@@ -70,6 +72,7 @@ function NewScanForm() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
+    setGateAction(null);
 
     const trimmedUrl = url.trim();
     const trimmedDesc = description.trim();
@@ -102,21 +105,31 @@ function NewScanForm() {
           ...(trimmedDesc ? { description: trimmedDesc } : {}),
           ...(cleanedCompetitors.length > 0 ? { competitors: cleanedCompetitors } : {}),
           ...(turnstileToken ? { turnstileToken } : {}),
+          forceFresh,
         }),
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
         scanId?: string;
+        cached?: boolean;
+        requiresAuth?: boolean;
+        requiresUpgrade?: boolean;
         error?: string;
         issues?: Array<{ path: string; message: string }>;
       };
 
       if (!response.ok || !payload.scanId) {
+        if (payload.requiresAuth) setGateAction("auth");
+        else if (payload.requiresUpgrade) setGateAction("upgrade");
         const issueMsg = payload.issues?.map((i) => i.message).join("; ");
         throw new Error(issueMsg || payload.error || `Request failed (HTTP ${response.status})`);
       }
 
-      router.push(`/app/search/${payload.scanId}/problems`);
+      if (payload.cached) {
+        router.push(`/app/search/${payload.scanId}?cached=1`);
+      } else {
+        router.push(`/app/search/${payload.scanId}/problems`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to start scan");
       setIsSubmitting(false);
@@ -277,14 +290,41 @@ function NewScanForm() {
           </CardContent>
         </Card>
 
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-4 py-3 text-xs">
+          <input
+            type="checkbox"
+            checked={forceFresh}
+            onChange={(e) => setForceFresh(e.target.checked)}
+            className="size-4"
+          />
+          <div>
+            <span className="font-medium">
+              Force fresh scan (bypass 24-hour canonical URL cache)
+            </span>
+            <p className="text-muted-foreground">
+              By default, repeated checks of the same URL within 24 hours return cached results
+              instantly without consuming credits.
+            </p>
+          </div>
+        </label>
+
         <TurnstileWidget onToken={handleTurnstileToken} />
 
         {error ? (
           <div
             role="alert"
-            className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
           >
-            {error}
+            <span>{error}</span>
+            {gateAction === "auth" ? (
+              <Button asChild size="sm" variant="outline">
+                <a href="/auth/login?next=/app/new">Sign In &amp; Claim Workspace</a>
+              </Button>
+            ) : gateAction === "upgrade" ? (
+              <Button asChild size="sm" variant="outline">
+                <a href="/pricing">View Plans &amp; Credits</a>
+              </Button>
+            ) : null}
           </div>
         ) : null}
 
