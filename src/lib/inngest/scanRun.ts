@@ -1,6 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import {
   competitors,
+  conversations,
   evidenceItems,
   getDb,
   homepageAudits,
@@ -19,12 +20,14 @@ import {
   chunkCandidates,
   clusterPainThemes,
   generateOutreachDraftsForScan,
+  recordDailySpendCents,
   runHomepageAudit,
   runPrefilterPipeline,
   runProgressiveBatchScoring,
   writeScanCache,
   type VerifiedEvidenceRecord,
 } from "@/lib/pipeline";
+import { buildCalibrationModel } from "@/lib/scoring/calibratedRank";
 import { computeVerdict } from "@/lib/scoring/verdict";
 import { inngest, scanRunEventDataSchema } from "@/lib/services/inngest-client";
 
@@ -95,9 +98,19 @@ export const scanRunFunction = inngest.createFunction(
         throw new Error(`Product not found: ${scanRow.productId}`);
       }
 
-      const [problemRows, competitorRows] = await Promise.all([
+      const [problemRows, competitorRows, outcomeRows] = await Promise.all([
         db.select().from(problemStatements).where(eq(problemStatements.scanId, scanRow.id)),
         db.select().from(competitors).where(eq(competitors.productId, productRow.id)),
+        db
+          .select({
+            source: evidenceItems.source,
+            budgetTier: evidenceItems.budgetTier,
+            intentType: evidenceItems.intentType,
+            status: conversations.status,
+          })
+          .from(conversations)
+          .innerJoin(evidenceItems, eq(conversations.evidenceItemId, evidenceItems.id))
+          .where(eq(conversations.workspaceId, productRow.workspaceId)),
       ]);
 
       await db.update(scans).set({ status: "running" }).where(eq(scans.id, scanRow.id));
@@ -108,6 +121,7 @@ export const scanRunFunction = inngest.createFunction(
         productName: productRow.name,
         rawHomepageMd: productRow.rawHomepageMd,
         icp: productRow.inferredIcpJson,
+        calibrationModel: buildCalibrationModel(outcomeRows),
         problems: problemRows.map((p) => ({
           id: p.id,
           statement: p.statement,
@@ -159,6 +173,7 @@ export const scanRunFunction = inngest.createFunction(
         {
           productName: context.productName,
           icp: context.icp,
+          calibrationModel: context.calibrationModel,
           problemStatements: context.problems.map((p) => ({
             id: p.id,
             statement: p.statement,
@@ -190,6 +205,7 @@ export const scanRunFunction = inngest.createFunction(
         {
           productName: context.productName,
           icp: context.icp,
+          calibrationModel: context.calibrationModel,
           problemStatements: context.problems.map((p) => ({
             id: p.id,
             statement: p.statement,
@@ -239,6 +255,10 @@ export const scanRunFunction = inngest.createFunction(
           costCents: totalCostCents,
         })
         .where(eq(scans.id, context.scanId));
+
+      if (totalCostCents > 0) {
+        await recordDailySpendCents(totalCostCents, { scanId: context.scanId });
+      }
 
       return verdictResult;
     });
