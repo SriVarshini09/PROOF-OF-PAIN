@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
-import { competitors, evidenceItems, getDb, problemStatements, products, scans } from "@/db";
+import { desc, eq, inArray } from "drizzle-orm";
+import {
+  competitors,
+  conversations,
+  evidenceItems,
+  getDb,
+  homepageAudits,
+  outreachDrafts,
+  painClusters,
+  problemStatements,
+  products,
+  scans,
+  type Conversation,
+  type OutreachDraft,
+} from "@/db";
 import { computeBudgetProofMatrix } from "@/lib/scoring/matrix";
 import { uuidParamSchema } from "@/lib/validation/scanSchemas";
 
@@ -17,7 +30,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
   }
 
-  const [productRows, problemRows, evidenceRows] = await Promise.all([
+  const [productRows, problemRows, evidenceRows, clusterRows, auditRows] = await Promise.all([
     db.select().from(products).where(eq(products.id, scanRow.productId)).limit(1),
     db.select().from(problemStatements).where(eq(problemStatements.scanId, scanRow.id)),
     db
@@ -41,12 +54,39 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
       .from(evidenceItems)
       .where(eq(evidenceItems.scanId, scanRow.id))
       .orderBy(desc(evidenceItems.leadRank)),
+    db.select().from(painClusters).where(eq(painClusters.scanId, scanRow.id)),
+    db.select().from(homepageAudits).where(eq(homepageAudits.scanId, scanRow.id)).limit(1),
   ]);
 
   const productRow = productRows[0] ?? null;
-  const competitorRows = productRow
-    ? await db.select().from(competitors).where(eq(competitors.productId, productRow.id))
-    : [];
+  const evidenceIds = evidenceRows.map((item) => item.id);
+
+  const [competitorRows, draftRows, conversationRows] = await Promise.all([
+    productRow
+      ? db.select().from(competitors).where(eq(competitors.productId, productRow.id))
+      : Promise.resolve([]),
+    evidenceIds.length > 0
+      ? db.select().from(outreachDrafts).where(inArray(outreachDrafts.evidenceItemId, evidenceIds))
+      : Promise.resolve([]),
+    evidenceIds.length > 0
+      ? db.select().from(conversations).where(inArray(conversations.evidenceItemId, evidenceIds))
+      : Promise.resolve([]),
+  ]);
+
+  const draftsByEvidence: Record<string, OutreachDraft[]> = {};
+  for (const draft of draftRows) {
+    const existing = draftsByEvidence[draft.evidenceItemId];
+    if (existing) {
+      existing.push(draft);
+    } else {
+      draftsByEvidence[draft.evidenceItemId] = [draft];
+    }
+  }
+
+  const conversationsByEvidence: Record<string, Conversation> = {};
+  for (const conv of conversationRows) {
+    conversationsByEvidence[conv.evidenceItemId] = conv;
+  }
 
   const matrix = computeBudgetProofMatrix(evidenceRows);
 
@@ -57,5 +97,9 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     problemStatements: problemRows,
     evidence: evidenceRows,
     matrix,
+    painClusters: clusterRows,
+    homepageAudit: auditRows[0] ?? null,
+    outreachDrafts: draftsByEvidence,
+    conversations: conversationsByEvidence,
   });
 }
