@@ -17,10 +17,19 @@ export interface ConnectorCompetitor {
   trackGraveyard?: boolean;
 }
 
+export interface MarketplaceTargets {
+  chromeWebStoreIds?: string[];
+  shopifyAppSlugs?: string[];
+  wordpressPluginSlugs?: string[];
+  atlassianAppKeys?: string[];
+}
+
 export interface ConnectorQuery {
   searchPhrases: string[];
   problemStatements?: ConnectorProblemStatement[];
   competitors?: ConnectorCompetitor[];
+  marketplaceTargets?: MarketplaceTargets;
+  includeMarketplaces?: boolean;
   maxResultsPerQuery?: number;
   sinceDays?: number;
   now?: Date;
