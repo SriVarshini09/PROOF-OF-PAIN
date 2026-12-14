@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, Plus, Trash2, Globe, FileText } from "lucide-react";
+import { Suspense, useCallback, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, Loader2, Plus, Trash2, Globe, FileText, Sparkles } from "lucide-react";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,10 +22,21 @@ const SAMPLE_URLS = [
   { label: "Resend", url: "https://resend.com", repo: "resend/resend-node" },
 ] as const;
 
-export default function NewScanPage() {
+function NewScanForm() {
   const router = useRouter();
-  const [url, setUrl] = useState("");
-  const [description, setDescription] = useState("");
+  const searchParams = useSearchParams();
+
+  const initialUrl = searchParams.get("url") ?? "";
+  const initialPrefill = searchParams.get("prefill") ?? "";
+  const initialPhrases = searchParams.get("phrases") ?? "";
+  const fromWhatWorked = searchParams.get("from") === "what-worked";
+
+  const [url, setUrl] = useState(initialUrl);
+  const [description, setDescription] = useState(() => {
+    if (initialPrefill) return initialPrefill;
+    if (initialPhrases) return `High-converting buyer search phrases: ${initialPhrases}`;
+    return "";
+  });
   const [competitors, setCompetitors] = useState<CompetitorDraft[]>([]);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -123,6 +134,21 @@ export default function NewScanPage() {
         </p>
       </div>
 
+      {fromWhatWorked ? (
+        <div className="flex items-start gap-2.5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+          <Sparkles className="mt-0.5 size-4 shrink-0" />
+          <div>
+            <p className="font-semibold">
+              Pre-filled from what worked in your Conversation Tracker
+            </p>
+            <p className="text-xs opacity-90">
+              Winning problem statements and buyer search phrases from your replied, call-booked,
+              and paid conversations are loaded below.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card>
           <CardHeader>
@@ -172,7 +198,7 @@ export default function NewScanPage() {
               </label>
               <textarea
                 id="product-description"
-                rows={4}
+                rows={5}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe who your product helps, the painful workflow it replaces, and why teams pay for a fix..."
@@ -279,5 +305,20 @@ export default function NewScanPage() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function NewScanPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="text-muted-foreground flex items-center justify-center gap-2 py-24 text-sm">
+          <Loader2 className="size-4 animate-spin" />
+          Loading scan form…
+        </div>
+      }
+    >
+      <NewScanForm />
+    </Suspense>
   );
 }

@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
-import type { Competitor, InferredIcp, ProblemStatement, SourceHealthEntry } from "@/db/schema";
+import type {
+  Competitor,
+  Conversation,
+  HomepageAudit,
+  InferredIcp,
+  OutreachDraft,
+  PainCluster,
+  ProblemStatement,
+  SourceHealthEntry,
+} from "@/db/schema";
 import type { BudgetTier, IntentType } from "@/lib/scoring/leadRank";
 import { computeBudgetProofMatrix, type BudgetProofMatrixSummary } from "@/lib/scoring/matrix";
 import type { VerdictCode } from "@/lib/scoring/verdict";
@@ -52,11 +61,17 @@ export interface ScanStreamData {
   competitors: Competitor[];
   problemStatements: ProblemStatement[];
   evidence: StreamedEvidenceItem[];
+  painClusters: PainCluster[];
+  homepageAudit: HomepageAudit | null;
+  outreachDrafts: Record<string, OutreachDraft[]>;
+  conversations: Record<string, Conversation>;
   matrix: BudgetProofMatrixSummary;
   isLoading: boolean;
   error: string | null;
   streamMode: "realtime" | "polling" | "idle";
   refresh: () => Promise<void>;
+  setEvidenceDrafts: (evidenceId: string, drafts: OutreachDraft[]) => void;
+  setEvidenceConversation: (evidenceId: string, conversation: Conversation) => void;
 }
 
 interface ScanApiResponse {
@@ -65,6 +80,10 @@ interface ScanApiResponse {
   competitors: Competitor[];
   problemStatements: ProblemStatement[];
   evidence: StreamedEvidenceItem[];
+  painClusters?: PainCluster[];
+  homepageAudit?: HomepageAudit | null;
+  outreachDrafts?: Record<string, OutreachDraft[]>;
+  conversations?: Record<string, Conversation>;
 }
 
 const TERMINAL_STATUSES = new Set(["completed", "partial", "failed"]);
@@ -147,6 +166,10 @@ export function useScanStream(scanId: string): ScanStreamData {
   const [competitors, setCompetitors] = useState<Competitor[]>([]);
   const [problemStatements, setProblemStatements] = useState<ProblemStatement[]>([]);
   const [evidence, setEvidence] = useState<StreamedEvidenceItem[]>([]);
+  const [painClusters, setPainClusters] = useState<PainCluster[]>([]);
+  const [homepageAudit, setHomepageAudit] = useState<HomepageAudit | null>(null);
+  const [outreachDrafts, setOutreachDrafts] = useState<Record<string, OutreachDraft[]>>({});
+  const [conversations, setConversations] = useState<Record<string, Conversation>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [streamMode, setStreamMode] = useState<"realtime" | "polling" | "idle">(() =>
@@ -161,10 +184,22 @@ export function useScanStream(scanId: string): ScanStreamData {
     setCompetitors(data.competitors ?? []);
     setProblemStatements(data.problemStatements ?? []);
     setEvidence(data.evidence ?? []);
+    setPainClusters(data.painClusters ?? []);
+    setHomepageAudit(data.homepageAudit ?? null);
+    setOutreachDrafts(data.outreachDrafts ?? {});
+    setConversations(data.conversations ?? {});
     setError(null);
     if (TERMINAL_STATUSES.has(data.scan.status)) {
       setStreamMode("idle");
     }
+  }, []);
+
+  const setEvidenceDrafts = useCallback((evidenceId: string, drafts: OutreachDraft[]) => {
+    setOutreachDrafts((prev) => ({ ...prev, [evidenceId]: drafts }));
+  }, []);
+
+  const setEvidenceConversation = useCallback((evidenceId: string, conversation: Conversation) => {
+    setConversations((prev) => ({ ...prev, [evidenceId]: conversation }));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -248,6 +283,11 @@ export function useScanStream(scanId: string): ScanStreamData {
               statusRef.current = mapped.status;
               return mapped;
             });
+            if (TERMINAL_STATUSES.has(String(nextRow.status ?? ""))) {
+              void fetchScanApi(scanId)
+                .then(applySnapshot)
+                .catch(() => {});
+            }
           }
         )
         .on(
@@ -296,10 +336,16 @@ export function useScanStream(scanId: string): ScanStreamData {
     competitors,
     problemStatements,
     evidence,
+    painClusters,
+    homepageAudit,
+    outreachDrafts,
+    conversations,
     matrix,
     isLoading,
     error,
     streamMode,
     refresh,
+    setEvidenceDrafts,
+    setEvidenceConversation,
   };
 }

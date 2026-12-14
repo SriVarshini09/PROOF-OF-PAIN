@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck, Plus } from "lucide-react";
+import { ShieldCheck, Plus, MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -14,11 +14,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <span>Proof of Pain</span>
           </Link>
 
-          <div className="flex items-center gap-3">
-            <span className="text-muted-foreground hidden items-center gap-1.5 text-xs sm:inline-flex">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="text-muted-foreground hidden items-center gap-1.5 text-xs md:inline-flex">
               <ShieldCheck className="size-3.5" />
               Public non-social venues · 90d verbatim lock
             </span>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/app/tracker">
+                <MessageSquareText className="size-4" />
+                Tracker
+              </Link>
+            </Button>
             <Button asChild size="sm">
               <Link href="/app/new">
                 <Plus className="size-4" />

@@ -12,12 +12,22 @@ import {
   CheckCircle2,
   Quote,
   DollarSign,
+  MessageSquarePlus,
+  Sparkles,
 } from "lucide-react";
 import { BudgetProofMatrix } from "@/components/BudgetProofMatrix";
+import {
+  CompetitorGraveyardTab,
+  isGraveyardOrSwitchingItem,
+} from "@/components/CompetitorGraveyardTab";
+import { HomepageAuditTab } from "@/components/HomepageAuditTab";
+import { OutreachDraftPanel } from "@/components/OutreachDraftPanel";
+import { PainClustersSummary } from "@/components/PainClustersSummary";
 import { SourceHealthBar } from "@/components/SourceHealthBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Conversation } from "@/db/schema";
 import { useScanStream } from "@/hooks/useScanStream";
 import {
   QUADRANT_META,
@@ -25,6 +35,8 @@ import {
   type BudgetProofQuadrant,
 } from "@/lib/scoring/matrix";
 import type { VerdictCode } from "@/lib/scoring/verdict";
+
+type SearchTab = "proof" | "homepage_audit" | "graveyard";
 
 const VERDICT_STYLES: Record<VerdictCode, { label: string; bannerClass: string; summary: string }> =
   {
@@ -69,24 +81,60 @@ function formatRelativeDays(isoDate: string): string {
 
 export default function ScanResultsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: scanId } = use(params);
-  const { scan, product, evidence, matrix, isLoading, error, streamMode, refresh } =
-    useScanStream(scanId);
+  const {
+    scan,
+    product,
+    competitors,
+    evidence,
+    painClusters,
+    homepageAudit,
+    outreachDrafts,
+    conversations,
+    matrix,
+    isLoading,
+    error,
+    streamMode,
+    refresh,
+    setEvidenceDrafts,
+    setEvidenceConversation,
+  } = useScanStream(scanId);
 
+  const [activeTab, setActiveTab] = useState<SearchTab>("proof");
   const [selectedQuadrant, setSelectedQuadrant] = useState<BudgetProofQuadrant | "all">("all");
+  const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [budgetFilter, setBudgetFilter] = useState<string>("all");
   const [intentFilter, setIntentFilter] = useState<string>("all");
   const [minPain, setMinPain] = useState<number>(1);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [openDraftId, setOpenDraftId] = useState<string | null>(null);
+  const [trackingId, setTrackingId] = useState<string | null>(null);
 
   const isRunning = scan?.status === "queued" || scan?.status === "running";
+
+  const evidenceById = useMemo(() => {
+    return new Map(evidence.map((item) => [item.id, item]));
+  }, [evidence]);
+
+  const graveyardCount = useMemo(() => {
+    return evidence.filter((item) => isGraveyardOrSwitchingItem(item, competitors)).length;
+  }, [evidence, competitors]);
 
   const availableSources = useMemo(() => {
     return Array.from(new Set(evidence.map((e) => e.source))).sort();
   }, [evidence]);
 
+  const selectedClusterEvidenceIds = useMemo(() => {
+    if (!selectedClusterId) return null;
+    const cluster = painClusters.find((c) => c.id === selectedClusterId);
+    return cluster ? new Set(cluster.evidenceIdsJson ?? []) : null;
+  }, [selectedClusterId, painClusters]);
+
   const filteredEvidence = useMemo(() => {
     return evidence.filter((item) => {
+      if (selectedClusterEvidenceIds && !selectedClusterEvidenceIds.has(item.id)) {
+        return false;
+      }
       if (selectedQuadrant !== "all") {
         const q = classifyBudgetProofQuadrant({
           painScore: item.painScore,
@@ -100,7 +148,15 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
       if (item.painScore < minPain) return false;
       return true;
     });
-  }, [evidence, selectedQuadrant, sourceFilter, budgetFilter, intentFilter, minPain]);
+  }, [
+    evidence,
+    selectedClusterEvidenceIds,
+    selectedQuadrant,
+    sourceFilter,
+    budgetFilter,
+    intentFilter,
+    minPain,
+  ]);
 
   const handleRetryScan = async () => {
     setIsRetrying(true);
@@ -109,6 +165,23 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
       await refresh();
     } finally {
       setIsRetrying(false);
+    }
+  };
+
+  const handleTrackConversation = async (evidenceId: string) => {
+    setTrackingId(evidenceId);
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ evidenceItemId: evidenceId, status: "new" }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { conversation?: Conversation };
+      if (res.ok && payload.conversation) {
+        setEvidenceConversation(evidenceId, payload.conversation);
+      }
+    } finally {
+      setTrackingId(null);
     }
   };
 
@@ -134,6 +207,7 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
   }
 
   const verdictStyle = scan.verdict ? VERDICT_STYLES[scan.verdict] : null;
+  const defaultTone = product?.inferredIcpJson?.outreachTone ?? "helpful_direct";
 
   return (
     <div className="space-y-6">
@@ -174,238 +248,349 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      {/* Deterministic Verdict Banner */}
-      {verdictStyle ? (
-        <div className={`rounded-xl border p-5 ${verdictStyle.bannerClass}`}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                {scan.isPartial ? (
-                  <AlertTriangle className="size-5" />
-                ) : (
-                  <CheckCircle2 className="size-5" />
-                )}
-                <span className="text-xl font-bold">Verdict: {verdictStyle.label}</span>
-              </div>
-              <p className="text-sm opacity-90">{verdictStyle.summary}</p>
-            </div>
+      {/* Tab Navigation */}
+      <div className="border-b" role="tablist" aria-label="Scan result sections">
+        <div className="flex flex-wrap gap-1">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "proof"}
+            onClick={() => setActiveTab("proof")}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+              activeTab === "proof"
+                ? "border-primary text-foreground"
+                : "text-muted-foreground hover:text-foreground border-transparent"
+            }`}
+          >
+            Proof &amp; Verdict ({evidence.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "homepage_audit"}
+            onClick={() => setActiveTab("homepage_audit")}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+              activeTab === "homepage_audit"
+                ? "border-primary text-foreground"
+                : "text-muted-foreground hover:text-foreground border-transparent"
+            }`}
+          >
+            Homepage Copy Audit
+            {homepageAudit ? ` (${homepageAudit.mismatchesJson.length})` : ""}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "graveyard"}
+            onClick={() => setActiveTab("graveyard")}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+              activeTab === "graveyard"
+                ? "border-primary text-foreground"
+                : "text-muted-foreground hover:text-foreground border-transparent"
+            }`}
+          >
+            Competitor Graveyard &amp; Switching ({graveyardCount})
+          </button>
+        </div>
+      </div>
 
-            <div className="flex items-center gap-6 text-sm">
-              <div>
-                <div className="text-xs opacity-75">Strong (Pain ≥ 4)</div>
-                <div className="text-2xl font-bold tabular-nums">{scan.strongCount}</div>
+      {activeTab === "homepage_audit" ? (
+        <HomepageAuditTab audit={homepageAudit} evidenceById={evidenceById} isRunning={isRunning} />
+      ) : activeTab === "graveyard" ? (
+        <CompetitorGraveyardTab
+          competitors={competitors}
+          evidence={evidence}
+          outreachDrafts={outreachDrafts}
+          conversations={conversations}
+          defaultTone={defaultTone}
+          onDraftsUpdated={setEvidenceDrafts}
+          onTrackConversation={handleTrackConversation}
+        />
+      ) : (
+        <div className="space-y-6">
+          {/* Deterministic Verdict Banner */}
+          {verdictStyle ? (
+            <div className={`rounded-xl border p-5 ${verdictStyle.bannerClass}`}>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    {scan.isPartial ? (
+                      <AlertTriangle className="size-5" />
+                    ) : (
+                      <CheckCircle2 className="size-5" />
+                    )}
+                    <span className="text-xl font-bold">Verdict: {verdictStyle.label}</span>
+                  </div>
+                  <p className="text-sm opacity-90">{verdictStyle.summary}</p>
+                </div>
+
+                <div className="flex items-center gap-6 text-sm">
+                  <div>
+                    <div className="text-xs opacity-75">Strong (Pain ≥ 4)</div>
+                    <div className="text-2xl font-bold tabular-nums">{scan.strongCount}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs opacity-75">Budget Proof</div>
+                    <div className="text-2xl font-bold tabular-nums">{scan.fundedCount}</div>
+                  </div>
+                  {scan.isPartial ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleRetryScan}
+                      disabled={isRetrying}
+                    >
+                      <RefreshCw className={`size-4 ${isRetrying ? "animate-spin" : ""}`} />
+                      Free Retry
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-              <div>
-                <div className="text-xs opacity-75">Budget Proof</div>
-                <div className="text-2xl font-bold tabular-nums">{scan.fundedCount}</div>
+            </div>
+          ) : (
+            <div className="bg-secondary/50 flex items-center justify-between rounded-xl border p-5">
+              <div className="flex items-center gap-3">
+                <Loader2 className="size-5 animate-spin" />
+                <div>
+                  <p className="text-sm font-semibold">
+                    {scan.status === "draft"
+                      ? "Scan is still in draft"
+                      : "Progressive discovery in progress…"}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    Batch 1 streams verified proof cards as soon as Haiku finishes scoring;
+                    remaining batches and Step E synthesis stream in parallel.
+                  </p>
+                </div>
               </div>
-              {scan.isPartial ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleRetryScan}
-                  disabled={isRetrying}
-                >
-                  <RefreshCw className={`size-4 ${isRetrying ? "animate-spin" : ""}`} />
-                  Free Retry
+              {scan.status === "draft" ? (
+                <Button type="button" size="sm" onClick={handleRetryScan} disabled={isRetrying}>
+                  Run Scan Now
                 </Button>
               ) : null}
             </div>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-secondary/50 flex items-center justify-between rounded-xl border p-5">
-          <div className="flex items-center gap-3">
-            <Loader2 className="size-5 animate-spin" />
-            <div>
-              <p className="text-sm font-semibold">
-                {scan.status === "draft"
-                  ? "Scan is still in draft"
-                  : "Progressive discovery in progress…"}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                Batch 1 streams verified proof cards as soon as Haiku finishes scoring; remaining
-                batches stream in parallel.
-              </p>
-            </div>
-          </div>
-          {scan.status === "draft" ? (
-            <Button type="button" size="sm" onClick={handleRetryScan} disabled={isRetrying}>
-              Run Scan Now
-            </Button>
-          ) : null}
-        </div>
-      )}
+          )}
 
-      {/* Live Source-Health Bar */}
-      <SourceHealthBar sourceHealth={scan.sourceHealthJson ?? {}} isRunning={isRunning} />
+          {/* Live Source-Health Bar */}
+          <SourceHealthBar sourceHealth={scan.sourceHealthJson ?? {}} isRunning={isRunning} />
 
-      {/* Budget-Proof 2x2 Matrix */}
-      <BudgetProofMatrix
-        matrix={matrix}
-        selectedQuadrant={selectedQuadrant}
-        onSelectQuadrant={setSelectedQuadrant}
-      />
+          {/* Budget-Proof 2x2 Matrix */}
+          <BudgetProofMatrix
+            matrix={matrix}
+            selectedQuadrant={selectedQuadrant}
+            onSelectQuadrant={setSelectedQuadrant}
+          />
 
-      {/* Filter Controls */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Filter className="size-4" />
-            Filter Proof Cards ({filteredEvidence.length} of {evidence.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="space-y-1 text-xs">
-            <span className="text-muted-foreground font-medium">Source</span>
-            <select
-              value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value)}
-              className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
-            >
-              <option value="all">All sources</option>
-              {availableSources.map((src) => (
-                <option key={src} value={src}>
-                  {src}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* Semantic Pain Theme Clusters */}
+          <PainClustersSummary
+            clusters={painClusters}
+            selectedClusterId={selectedClusterId}
+            onSelectCluster={setSelectedClusterId}
+          />
 
-          <label className="space-y-1 text-xs">
-            <span className="text-muted-foreground font-medium">Budget Tier</span>
-            <select
-              value={budgetFilter}
-              onChange={(e) => setBudgetFilter(e.target.value)}
-              className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
-            >
-              <option value="all">All budget tiers</option>
-              <option value="active_spend">Active Spend</option>
-              <option value="workaround">Costly Workaround</option>
-              <option value="none">No Budget Signal</option>
-            </select>
-          </label>
-
-          <label className="space-y-1 text-xs">
-            <span className="text-muted-foreground font-medium">Intent Type</span>
-            <select
-              value={intentFilter}
-              onChange={(e) => setIntentFilter(e.target.value)}
-              className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
-            >
-              <option value="all">All intents</option>
-              <option value="seeking_alternative">Seeking Alternative</option>
-              <option value="comparing">Comparing</option>
-              <option value="workaround_request">Workaround Request</option>
-              <option value="venting">Venting</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
-
-          <label className="space-y-1 text-xs">
-            <span className="text-muted-foreground font-medium">Min Pain Score ({minPain}+)</span>
-            <select
-              value={minPain}
-              onChange={(e) => setMinPain(Number(e.target.value))}
-              className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
-            >
-              <option value={1}>1+ (All)</option>
-              <option value={3}>3+ (Moderate+)</option>
-              <option value={4}>4+ (Strong only)</option>
-              <option value={5}>5 (Acute only)</option>
-            </select>
-          </label>
-        </CardContent>
-      </Card>
-
-      {/* Ranked Proof Cards */}
-      <section className="space-y-4">
-        {filteredEvidence.length === 0 ? (
+          {/* Filter Controls */}
           <Card>
-            <CardContent className="text-muted-foreground py-12 text-center text-sm">
-              {isRunning
-                ? "Waiting for Batch 1 verified proof cards to stream in…"
-                : "No verified proof cards match the current filters."}
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Filter className="size-4" />
+                Filter Proof Cards ({filteredEvidence.length} of {evidence.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="space-y-1 text-xs">
+                <span className="text-muted-foreground font-medium">Source</span>
+                <select
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value)}
+                  className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
+                >
+                  <option value="all">All sources</option>
+                  {availableSources.map((src) => (
+                    <option key={src} value={src}>
+                      {src}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="text-muted-foreground font-medium">Budget Tier</span>
+                <select
+                  value={budgetFilter}
+                  onChange={(e) => setBudgetFilter(e.target.value)}
+                  className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
+                >
+                  <option value="all">All budget tiers</option>
+                  <option value="active_spend">Active Spend</option>
+                  <option value="workaround">Costly Workaround</option>
+                  <option value="none">No Budget Signal</option>
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="text-muted-foreground font-medium">Intent Type</span>
+                <select
+                  value={intentFilter}
+                  onChange={(e) => setIntentFilter(e.target.value)}
+                  className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
+                >
+                  <option value="all">All intents</option>
+                  <option value="seeking_alternative">Seeking Alternative</option>
+                  <option value="comparing">Comparing</option>
+                  <option value="workaround_request">Workaround Request</option>
+                  <option value="venting">Venting</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="text-muted-foreground font-medium">
+                  Min Pain Score ({minPain}+)
+                </span>
+                <select
+                  value={minPain}
+                  onChange={(e) => setMinPain(Number(e.target.value))}
+                  className="border-input bg-background w-full rounded-md border px-2.5 py-1.5 text-sm"
+                >
+                  <option value={1}>1+ (All)</option>
+                  <option value={3}>3+ (Moderate+)</option>
+                  <option value={4}>4+ (Strong only)</option>
+                  <option value={5}>5 (Acute only)</option>
+                </select>
+              </label>
             </CardContent>
           </Card>
-        ) : (
-          filteredEvidence.map((item) => {
-            const quadrant = classifyBudgetProofQuadrant({
-              painScore: item.painScore,
-              budgetTier: item.budgetTier,
-            });
 
-            return (
-              <Card key={item.id}>
-                <CardContent className="space-y-3 pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge>Rank {item.leadRank}</Badge>
-                      <Badge variant="secondary">Pain {item.painScore}/5</Badge>
-                      <Badge variant="outline">{QUADRANT_META[quadrant].label}</Badge>
-                      <Badge variant="outline" className="capitalize">
-                        {item.source.replace(/_/g, " ")}
-                      </Badge>
-                      <Badge variant="outline" className="capitalize">
-                        {item.intentType.replace(/_/g, " ")}
-                      </Badge>
-                    </div>
-                    <span className="text-muted-foreground text-xs">
-                      {formatRelativeDays(item.publishedAt)}
-                    </span>
-                  </div>
-
-                  <blockquote className="bg-secondary/50 border-primary/40 flex gap-2.5 rounded-lg border-l-4 p-3.5 text-sm leading-relaxed">
-                    <Quote className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                    <span>&ldquo;{item.verifiedQuote}&rdquo;</span>
-                  </blockquote>
-
-                  {item.budgetQuote ? (
-                    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-950">
-                      <DollarSign className="mt-0.5 size-3.5 shrink-0" />
-                      <div>
-                        <span className="font-semibold capitalize">
-                          {item.budgetTier.replace(/_/g, " ")} proof:{" "}
-                        </span>
-                        <span>&ldquo;{item.budgetQuote}&rdquo;</span>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-                    <div className="flex items-center gap-3">
-                      {item.authorHandle ? (
-                        item.authorPublicLink ? (
-                          <a
-                            href={item.authorPublicLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-foreground underline underline-offset-4"
-                          >
-                            @{item.authorHandle}
-                          </a>
-                        ) : (
-                          <span>@{item.authorHandle}</span>
-                        )
-                      ) : null}
-                    </div>
-                    <a
-                      href={item.canonicalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-foreground inline-flex items-center gap-1 font-medium hover:underline"
-                    >
-                      View source thread
-                      <ExternalLink className="size-3.5" />
-                    </a>
-                  </div>
+          {/* Ranked Proof Cards */}
+          <section className="space-y-4">
+            {filteredEvidence.length === 0 ? (
+              <Card>
+                <CardContent className="text-muted-foreground py-12 text-center text-sm">
+                  {isRunning
+                    ? "Waiting for Batch 1 verified proof cards to stream in…"
+                    : "No verified proof cards match the current filters."}
                 </CardContent>
               </Card>
-            );
-          })
-        )}
-      </section>
+            ) : (
+              filteredEvidence.map((item) => {
+                const quadrant = classifyBudgetProofQuadrant({
+                  painScore: item.painScore,
+                  budgetTier: item.budgetTier,
+                });
+                const itemDrafts = outreachDrafts[item.id] ?? [];
+                const tracked = conversations[item.id];
+                const isDraftOpen = openDraftId === item.id;
+
+                return (
+                  <Card key={item.id}>
+                    <CardContent className="space-y-3 pt-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge>Rank {item.leadRank}</Badge>
+                          <Badge variant="secondary">Pain {item.painScore}/5</Badge>
+                          <Badge variant="outline">{QUADRANT_META[quadrant].label}</Badge>
+                          <Badge variant="outline" className="capitalize">
+                            {item.source.replace(/_/g, " ")}
+                          </Badge>
+                          <Badge variant="outline" className="capitalize">
+                            {item.intentType.replace(/_/g, " ")}
+                          </Badge>
+                        </div>
+                        <span className="text-muted-foreground text-xs">
+                          {formatRelativeDays(item.publishedAt)}
+                        </span>
+                      </div>
+
+                      <blockquote className="bg-secondary/50 border-primary/40 flex gap-2.5 rounded-lg border-l-4 p-3.5 text-sm leading-relaxed">
+                        <Quote className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                        <span>&ldquo;{item.verifiedQuote}&rdquo;</span>
+                      </blockquote>
+
+                      {item.budgetQuote ? (
+                        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-950">
+                          <DollarSign className="mt-0.5 size-3.5 shrink-0" />
+                          <div>
+                            <span className="font-semibold capitalize">
+                              {item.budgetTier.replace(/_/g, " ")} proof:{" "}
+                            </span>
+                            <span>&ldquo;{item.budgetQuote}&rdquo;</span>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {isDraftOpen ? (
+                        <OutreachDraftPanel
+                          evidenceId={item.id}
+                          authorPublicLink={item.authorPublicLink}
+                          drafts={itemDrafts}
+                          defaultTone={defaultTone}
+                          onDraftsUpdated={setEvidenceDrafts}
+                        />
+                      ) : null}
+
+                      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.authorHandle ? (
+                            item.authorPublicLink ? (
+                              <a
+                                href={item.authorPublicLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:text-foreground underline underline-offset-4"
+                              >
+                                @{item.authorHandle}
+                              </a>
+                            ) : (
+                              <span>@{item.authorHandle}</span>
+                            )
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setOpenDraftId(isDraftOpen ? null : item.id)}
+                          >
+                            <Sparkles className="size-3.5" />
+                            {isDraftOpen ? "Hide Drafts" : `Outreach Drafts (${itemDrafts.length})`}
+                          </Button>
+                          {tracked ? (
+                            <Button asChild size="sm" variant="secondary">
+                              <Link href="/app/tracker">
+                                Tracked: {tracked.status.replace(/_/g, " ")}
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={trackingId === item.id}
+                              onClick={() => handleTrackConversation(item.id)}
+                            >
+                              <MessageSquarePlus className="size-3.5" />
+                              Track Conversation
+                            </Button>
+                          )}
+                        </div>
+                        <a
+                          href={item.canonicalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-foreground inline-flex items-center gap-1 font-medium hover:underline"
+                        >
+                          View source thread
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }
