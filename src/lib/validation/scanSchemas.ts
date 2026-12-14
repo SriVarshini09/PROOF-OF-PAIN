@@ -47,6 +47,7 @@ export const createScanRequestSchema = z
     ),
     competitors: z.array(competitorInputSchema).max(5, "Up to 5 competitors allowed").optional(),
     turnstileToken: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+    forceFresh: z.boolean().optional().default(false),
   })
   .refine((data) => Boolean(data.url || data.description), {
     message: "Provide a product URL or a product description",

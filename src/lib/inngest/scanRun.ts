@@ -22,6 +22,7 @@ import {
   runHomepageAudit,
   runPrefilterPipeline,
   runProgressiveBatchScoring,
+  writeScanCache,
   type VerifiedEvidenceRecord,
 } from "@/lib/pipeline";
 import { computeVerdict } from "@/lib/scoring/verdict";
@@ -372,7 +373,7 @@ export const scanRunFunction = inngest.createFunction(
       }),
     ]);
 
-    // Mark scan terminal (completed or partial) after Step E settles
+    // Mark scan terminal (completed or partial) after Step E settles and write 24h cache
     await step.run("step-e-finalize-scan", async () => {
       const db = getDb();
       await db
@@ -382,6 +383,13 @@ export const scanRunFunction = inngest.createFunction(
           completedAt: new Date(),
         })
         .where(eq(scans.id, context.scanId));
+
+      if (!finalVerdict.isPartial && payload.canonicalUrl) {
+        await writeScanCache(
+          { scanId: context.scanId, canonicalUrl: payload.canonicalUrl },
+          { db }
+        );
+      }
     });
 
     return {
