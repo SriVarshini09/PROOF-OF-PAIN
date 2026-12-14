@@ -3,6 +3,14 @@ import type { SourceHealthMap } from "@/lib/scoring/verdict";
 import { ExaTavilyConnector } from "./exaTavily";
 import { GitHubConnector } from "./github";
 import { HackerNewsConnector } from "./hackerNews";
+import {
+  AtlassianMarketplaceConnector,
+  ChromeWebStoreConnector,
+  ShopifyAppStoreConnector,
+  WordPressPluginConnector,
+  createMarketplaceConnectors,
+  hasMarketplaceTargets,
+} from "./marketplaces";
 import { StackExchangeConnector } from "./stackExchange";
 import type {
   ConnectorFetchOptions,
@@ -17,14 +25,30 @@ export { CURATED_DISCUSSION_DOMAINS, ExaTavilyConnector } from "./exaTavily";
 export { HackerNewsConnector } from "./hackerNews";
 export { GitHubConnector, parseGitHubRepoSlug } from "./github";
 export { StackExchangeConnector } from "./stackExchange";
+export {
+  AtlassianMarketplaceConnector,
+  ChromeWebStoreConnector,
+  ShopifyAppStoreConnector,
+  WordPressPluginConnector,
+  createMarketplaceConnectors,
+  hasMarketplaceTargets,
+};
 
-export function createDefaultConnectors(): SourceConnector[] {
-  return [
+export function createDefaultConnectors(options?: {
+  includeMarketplaces?: boolean;
+}): SourceConnector[] {
+  const base: SourceConnector[] = [
     new ExaTavilyConnector(),
     new HackerNewsConnector(),
     new GitHubConnector(),
     new StackExchangeConnector(),
   ];
+
+  if (options?.includeMarketplaces) {
+    base.push(...createMarketplaceConnectors());
+  }
+
+  return base;
 }
 
 export interface FetchAllSourcesResult {
@@ -35,9 +59,17 @@ export interface FetchAllSourcesResult {
 
 export async function fetchAllSources(
   query: ConnectorQuery,
-  options?: ConnectorFetchOptions & { connectors?: SourceConnector[] }
+  options?: ConnectorFetchOptions & {
+    connectors?: SourceConnector[];
+    includeMarketplaces?: boolean;
+  }
 ): Promise<FetchAllSourcesResult> {
-  const connectors = options?.connectors ?? createDefaultConnectors();
+  const enableMarketplaces = Boolean(
+    options?.includeMarketplaces || query.includeMarketplaces || hasMarketplaceTargets(query)
+  );
+  const connectors =
+    options?.connectors ?? createDefaultConnectors({ includeMarketplaces: enableMarketplaces });
+
   const settled = await Promise.allSettled(
     connectors.map((connector) => connector.fetch(query, options))
   );
