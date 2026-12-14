@@ -6,3 +6,4 @@ export * from "./painClusters";
 export * from "./homepageAudit";
 export * from "./outreachDrafts";
 export * from "./scanCache";
+export * from "./spendGuard";

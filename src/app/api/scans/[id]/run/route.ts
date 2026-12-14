@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, problemStatements, products, scans, workspaces } from "@/db";
-import { invalidateScanCache, isCacheableCanonicalUrl, lookupCachedScan } from "@/lib/pipeline";
+import {
+  checkAndReserveDailyScanSlot,
+  invalidateScanCache,
+  isCacheableCanonicalUrl,
+  lookupCachedScan,
+} from "@/lib/pipeline";
 import { inngest } from "@/lib/services/inngest";
 import { uuidParamSchema } from "@/lib/validation/scanSchemas";
 
@@ -76,6 +81,25 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     }
   } else if (forceFresh && isCacheableCanonicalUrl(productRow.canonicalUrl)) {
     await invalidateScanCache(productRow.canonicalUrl);
+  }
+
+  // Enforce global daily scan cap & AI spend ceiling before launching a fresh scan
+  const spendGuard = await checkAndReserveDailyScanSlot({ scanId: scanRow.id });
+  if (!spendGuard.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          spendGuard.reason ?? "Global daily scan capacity reached. Please try again tomorrow.",
+        retryAfterSeconds: spendGuard.retryAfterSeconds,
+        dailyCapReached: true,
+      },
+      {
+        status: spendGuard.statusCode,
+        headers: {
+          "Retry-After": String(spendGuard.retryAfterSeconds),
+        },
+      }
+    );
   }
 
   // Deduct 1 credit when launching a fresh non-partial scan (partial retries are always free)

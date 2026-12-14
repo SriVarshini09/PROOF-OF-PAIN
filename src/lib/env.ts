@@ -72,6 +72,12 @@ export const envSchema = z.object({
   POLAR_WEBHOOK_SECRET: optionalString,
   PADDLE_API_KEY: optionalString,
   PADDLE_WEBHOOK_SECRET: optionalString,
+
+  // Global Launch Spend & Daily Scan Guardrails
+  GLOBAL_DAILY_SCAN_CAP: optionalString,
+  GLOBAL_DAILY_SPEND_CAP_CENTS: optionalString,
+  SPEND_ALERT_WEBHOOK_URL: optionalUrl,
+  SPEND_ALERT_WARN_RATIO: optionalString,
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
