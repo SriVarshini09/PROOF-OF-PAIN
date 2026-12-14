@@ -1,14 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { getDb, problemStatements, products, scans } from "@/db";
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, problemStatements, products, scans, workspaces } from "@/db";
+import { invalidateScanCache, isCacheableCanonicalUrl, lookupCachedScan } from "@/lib/pipeline";
 import { inngest } from "@/lib/services/inngest";
 import { uuidParamSchema } from "@/lib/validation/scanSchemas";
 
-export async function POST(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+const runScanBodySchema = z
+  .object({
+    forceFresh: z.boolean().optional().default(false),
+  })
+  .optional();
+
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const parsedId = uuidParamSchema.safeParse(id);
   if (!parsedId.success) {
     return NextResponse.json({ error: "Invalid scan ID" }, { status: 400 });
+  }
+
+  let forceFresh = false;
+  try {
+    const raw = await request.json();
+    const parsedBody = runScanBodySchema.safeParse(raw);
+    if (parsedBody.success && parsedBody.data) {
+      forceFresh = parsedBody.data.forceFresh;
+    }
+  } catch {
+    // Empty body is valid
   }
 
   const db = getDb();
@@ -37,6 +56,39 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
     );
   }
 
+  // Check 24h canonical URL cache unless forceFresh is explicitly set
+  if (!forceFresh && isCacheableCanonicalUrl(productRow.canonicalUrl)) {
+    const cacheLookup = await lookupCachedScan(productRow.canonicalUrl, {
+      db,
+      excludeScanId: scanRow.id,
+    });
+    if (cacheLookup.hit) {
+      return NextResponse.json(
+        {
+          scanId: cacheLookup.scanId,
+          status: "completed",
+          cached: true,
+          cacheSource: cacheLookup.source,
+          completedAt: cacheLookup.completedAt.toISOString(),
+        },
+        { status: 200 }
+      );
+    }
+  } else if (forceFresh && isCacheableCanonicalUrl(productRow.canonicalUrl)) {
+    await invalidateScanCache(productRow.canonicalUrl);
+  }
+
+  // Deduct 1 credit when launching a fresh non-partial scan (partial retries are always free)
+  const isFreePartialRetry = scanRow.status === "partial" || scanRow.isPartial;
+  if (!isFreePartialRetry && scanRow.status === "draft") {
+    await db
+      .update(workspaces)
+      .set({
+        creditsRemaining: sql`GREATEST(${workspaces.creditsRemaining} - 1, 0)`,
+      })
+      .where(eq(workspaces.id, productRow.workspaceId));
+  }
+
   await db
     .update(scans)
     .set({
@@ -60,6 +112,8 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
     {
       scanId: scanRow.id,
       status: "queued",
+      cached: false,
+      forceFresh,
       eventIds: sent.ids,
     },
     { status: 202 }

@@ -1,16 +1,22 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { competitors, getDb, problemStatements, products, scans, workspaces } from "@/db";
+import { competitors, getDb, problemStatements, products, scans } from "@/db";
+import { attachVisitorCookie, ensureActiveWorkspace } from "@/lib/auth";
+import { checkCanRunNewScan } from "@/lib/billing";
 import { BlockedDomainError } from "@/lib/compliance/domainGuard";
 import { SsrfBlockedError, readUrlSafely } from "@/lib/compliance/urlReader";
 import { canonicalizeUrl } from "@/lib/connectors/types";
-import { createUrlFallbackReader, extractIcpAndProblems } from "@/lib/pipeline";
+import {
+  computeScanCacheKey,
+  createUrlFallbackReader,
+  extractIcpAndProblems,
+  invalidateScanCache,
+  isCacheableCanonicalUrl,
+  lookupCachedScan,
+} from "@/lib/pipeline";
 import { checkScanRateLimit } from "@/lib/services/redis";
 import { verifyTurnstileToken } from "@/lib/services/turnstile";
 import { createScanRequestSchema } from "@/lib/validation/scanSchemas";
-
-const VISITOR_COOKIE_NAME = "pop_visitor_id";
 
 function getClientIp(request: NextRequest): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -18,10 +24,6 @@ function getClientIp(request: NextRequest): string {
     return forwarded.split(",")[0]!.trim();
   }
   return request.headers.get("x-real-ip") ?? "127.0.0.1";
-}
-
-function hashVisitorToken(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
 }
 
 export async function POST(request: NextRequest) {
@@ -46,7 +48,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { url, description, competitors: competitorInputs, turnstileToken } = parsed.data;
+  const {
+    url,
+    description,
+    competitors: competitorInputs,
+    turnstileToken,
+    forceFresh,
+  } = parsed.data;
   const clientIp = getClientIp(request);
 
   // 1. Cloudflare Turnstile bot defense
@@ -111,7 +119,53 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 4. Step 1 AI Extraction (Claude Sonnet via Vercel AI SDK)
+  const db = getDb();
+
+  // 4. 24-hour canonical URL cache check (unless forceFresh is explicitly requested)
+  if (url && !forceFresh && isCacheableCanonicalUrl(canonicalProductUrl)) {
+    const cacheLookup = await lookupCachedScan(canonicalProductUrl, { db });
+    if (cacheLookup.hit) {
+      return NextResponse.json(
+        {
+          scanId: cacheLookup.scanId,
+          cached: true,
+          cacheSource: cacheLookup.source,
+          cacheKey: cacheLookup.cacheKey,
+          completedAt: cacheLookup.completedAt.toISOString(),
+        },
+        { status: 200 }
+      );
+    }
+  } else if (url && forceFresh) {
+    await invalidateScanCache(canonicalProductUrl);
+  }
+
+  // 5. Resolve or create workspace and enforce credit / auth gate
+  const workspaceCtx = await ensureActiveWorkspace(request, db);
+  const workspaceRow = workspaceCtx.workspace;
+
+  const allowance = checkCanRunNewScan({
+    planTier: workspaceRow.planTier,
+    creditsRemaining: workspaceRow.creditsRemaining,
+    isAuthenticated: Boolean(workspaceCtx.user),
+  });
+
+  if (!allowance.allowed) {
+    const response = NextResponse.json(
+      {
+        error: allowance.reason,
+        requiresAuth: allowance.requiresAuth,
+        requiresUpgrade: allowance.requiresUpgrade,
+      },
+      { status: allowance.requiresAuth ? 401 : 402 }
+    );
+    if (workspaceCtx.isNewVisitor && workspaceCtx.visitorToken) {
+      attachVisitorCookie(response, workspaceCtx.visitorToken);
+    }
+    return response;
+  }
+
+  // 6. Step 1 AI Extraction (Claude Sonnet via Vercel AI SDK)
   const extraction = await extractIcpAndProblems({
     url: url ?? null,
     title: pageTitle,
@@ -120,31 +174,7 @@ export async function POST(request: NextRequest) {
     competitors: competitorInputs,
   });
 
-  // 5. Persist workspace, product, competitors, scan, and problem statements
-  const existingVisitorToken = request.cookies.get(VISITOR_COOKIE_NAME)?.value;
-  const visitorToken = existingVisitorToken ?? crypto.randomUUID();
-  const visitorHash = hashVisitorToken(visitorToken);
-
-  const db = getDb();
-
-  let [workspaceRow] = await db
-    .select()
-    .from(workspaces)
-    .where(eq(workspaces.visitorTokenHash, visitorHash))
-    .limit(1);
-
-  if (!workspaceRow) {
-    const inserted = await db
-      .insert(workspaces)
-      .values({
-        visitorTokenHash: visitorHash,
-        planTier: "free",
-        creditsRemaining: 1,
-      })
-      .returning();
-    workspaceRow = inserted[0]!;
-  }
-
+  // 7. Persist product, competitors, scan, and problem statements
   const [productRow] = await db
     .insert(products)
     .values({
@@ -175,6 +205,10 @@ export async function POST(request: NextRequest) {
       .returning();
   }
 
+  const cacheKey = isCacheableCanonicalUrl(canonicalProductUrl)
+    ? computeScanCacheKey(canonicalProductUrl)
+    : null;
+
   const [scanRow] = await db
     .insert(scans)
     .values({
@@ -185,6 +219,7 @@ export async function POST(request: NextRequest) {
       strongCount: 0,
       fundedCount: 0,
       costCents: 0,
+      cacheKey,
     })
     .returning();
 
@@ -207,18 +242,13 @@ export async function POST(request: NextRequest) {
       competitors: savedCompetitors,
       scan: scanRow,
       problemStatements: savedProblems,
+      cached: false,
     },
     { status: 201 }
   );
 
-  if (!existingVisitorToken) {
-    response.cookies.set(VISITOR_COOKIE_NAME, visitorToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
+  if (workspaceCtx.isNewVisitor && workspaceCtx.visitorToken) {
+    attachVisitorCookie(response, workspaceCtx.visitorToken);
   }
 
   return response;
