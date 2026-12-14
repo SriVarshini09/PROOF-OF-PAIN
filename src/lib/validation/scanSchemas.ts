@@ -87,3 +87,39 @@ export type UpdateProblemsRequest = z.infer<typeof updateProblemsRequestSchema>;
 export const uuidParamSchema = z.string().uuid("Invalid scan id");
 
 export const exportFormatSchema = z.enum(["csv", "md"]);
+
+export const OUTREACH_MODES = ["public_reply", "direct_note"] as const;
+
+export const regenerateDraftRequestSchema = z.object({
+  tone: z.enum(OUTREACH_TONES).optional(),
+  mode: z.enum(OUTREACH_MODES).optional(),
+});
+
+export const updateDraftRequestSchema = z.object({
+  body: z.string().trim().min(10, "Draft body must be at least 10 characters").max(4000),
+  tone: z.enum(OUTREACH_TONES).optional(),
+});
+
+export const CONVERSATION_STATUSES = [
+  "new",
+  "sent",
+  "replied",
+  "call_booked",
+  "paid",
+  "not_a_fit",
+] as const;
+
+export const createConversationRequestSchema = z.object({
+  evidenceItemId: z.string().uuid("Invalid evidence item id"),
+  status: z.enum(CONVERSATION_STATUSES).optional().default("new"),
+  notes: z.preprocess(emptyToUndefined, z.string().trim().max(2000).optional()),
+  notFitReason: z.preprocess(emptyToUndefined, z.string().trim().max(300).optional()),
+});
+
+export const updateConversationRequestSchema = z.object({
+  status: z.enum(CONVERSATION_STATUSES).optional(),
+  notFitReason: z.string().trim().max(300).nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+  lastContactedAt: z.string().datetime().nullable().optional(),
+  followUpDueAt: z.string().datetime().nullable().optional(),
+});
