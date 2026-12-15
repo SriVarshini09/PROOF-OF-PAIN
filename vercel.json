@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "src/app/api/inngest/route.ts": {
+      "maxDuration": 300
+    },
+    "src/app/api/scans/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/scans/[id]/run/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/evidence/[id]/drafts/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/dossiers/[slug]/pdf/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/webhooks/billing/route.ts": {
+      "maxDuration": 30
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+      ]
+    },
+    {
+      "source": "/api/health",
+      "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }]
+    }
+  ]
+}
