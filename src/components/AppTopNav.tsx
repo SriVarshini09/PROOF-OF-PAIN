@@ -80,7 +80,7 @@ export function AppTopNav() {
             href="/"
             className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
           >
-            <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 via-violet-600 to-teal-500 text-xs font-extrabold text-white shadow-xs">
               PP
             </span>
             <span>Proof of Pain</span>
@@ -97,8 +97,8 @@ export function AppTopNav() {
                   href={href}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
                     isActive
-                      ? "bg-secondary text-foreground"
-                      : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                      ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80"
+                      : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
                   }`}
                 >
                   <Icon className="size-3.5 shrink-0" />

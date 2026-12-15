@@ -13,6 +13,7 @@ import {
   Sparkles,
   PlayCircle,
 } from "lucide-react";
+import { DemandDetectiveMascot, type MascotMood } from "@/components/DemandDetectiveMascot";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -149,23 +150,39 @@ function NewScanForm() {
     }
   };
 
+  const hasInput = Boolean(url.trim() || description.trim());
+  const mascotMood: MascotMood = isSubmitting
+    ? "celebrating"
+    : competitors.length > 0
+      ? "searching"
+      : hasInput
+        ? "inspecting"
+        : "guiding";
+  const mascotSpeech = isSubmitting
+    ? "Reading your product and extracting 5 editable buyer problems…"
+    : competitors.length > 0
+      ? `Nice! I'll also scan ${competitors.length} competitor${competitors.length === 1 ? "" : "s"} for abandoned GitHub issues.`
+      : hasInput
+        ? "Got it! Hit Extract below to review your ICP & problem statements."
+        : "Paste a URL or tap a sample chip — I'll infer your ICP in seconds.";
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
       {/* Crisp 3-Step Onboarding Strip */}
       <ol aria-label="Demand scan onboarding steps" className="grid gap-2.5 sm:grid-cols-3">
-        <li className="border-primary/40 bg-primary/[0.03] flex items-start gap-2.5 rounded-xl border p-3">
-          <span className="bg-primary text-primary-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+        <li className="flex items-start gap-2.5 rounded-xl border border-indigo-300 bg-gradient-to-br from-indigo-50/90 to-white p-3 shadow-2xs">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
             1
           </span>
           <div className="min-w-0">
-            <div className="text-xs font-semibold">1. Paste URL</div>
+            <div className="text-xs font-semibold text-indigo-950">1. Paste URL</div>
             <p className="text-muted-foreground text-[11px] leading-snug">
               Homepage URL or plain description
             </p>
           </div>
         </li>
-        <li className="bg-card flex items-start gap-2.5 rounded-xl border p-3">
-          <span className="bg-secondary text-muted-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+        <li className="flex items-start gap-2.5 rounded-xl border border-violet-200/70 bg-white/95 p-3">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-bold text-violet-700">
             2
           </span>
           <div className="min-w-0">
@@ -175,8 +192,8 @@ function NewScanForm() {
             </p>
           </div>
         </li>
-        <li className="bg-card flex items-start gap-2.5 rounded-xl border p-3">
-          <span className="bg-secondary text-muted-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+        <li className="flex items-start gap-2.5 rounded-xl border border-teal-200/70 bg-white/95 p-3">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-teal-100 text-xs font-bold text-teal-800">
             3
           </span>
           <div className="min-w-0">
@@ -188,21 +205,30 @@ function NewScanForm() {
         </li>
       </ol>
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-indigo-100/90 bg-gradient-to-r from-indigo-50/70 via-white to-teal-50/60 p-5 sm:flex-row sm:items-center">
         <div className="space-y-2">
-          <Badge variant="secondary">Step 1 of 3 · Ingest &amp; ICP Extraction</Badge>
+          <Badge variant="secondary" className="border-indigo-200 bg-indigo-100/80 text-indigo-800">
+            Step 1 of 3 · Ingest &amp; ICP Extraction
+          </Badge>
           <h1 className="text-3xl font-bold tracking-tight">Verify commercial demand</h1>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground max-w-xl text-sm">
             Paste your product URL or describe what you are building. We will infer your ICP and
             generate editable buyer problem statements before scanning public venues.
           </p>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="-ml-2 text-indigo-700 hover:text-indigo-800"
+          >
+            <Link href="/demo">
+              <PlayCircle className="size-3.5" />
+              See sample scan first
+            </Link>
+          </Button>
         </div>
-        <Button asChild variant="ghost" size="sm" className="shrink-0">
-          <Link href="/demo">
-            <PlayCircle className="size-3.5" />
-            See sample scan first
-          </Link>
-        </Button>
+
+        <DemandDetectiveMascot mood={mascotMood} size="sm" speech={mascotSpeech} />
       </div>
 
       {fromWhatWorked ? (

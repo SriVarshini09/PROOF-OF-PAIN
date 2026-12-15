@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { BudgetProofMatrix } from "@/components/BudgetProofMatrix";
+import { DemandDetectiveMascot, type MascotMood } from "@/components/DemandDetectiveMascot";
 import {
   CompetitorGraveyardTab,
   isGraveyardOrSwitchingItem,
@@ -83,25 +84,41 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
     });
   }, [fixture.evidence, selectedClusterEvidenceIds, selectedQuadrant, sourceFilter]);
 
+  const demoMascotMood: MascotMood =
+    activeTab === "homepage_audit"
+      ? "inspecting"
+      : activeTab === "graveyard"
+        ? "celebrating"
+        : "searching";
+  const demoMascotSpeech =
+    activeTab === "homepage_audit"
+      ? "Comparing homepage jargon against simulated buyer wording!"
+      : activeTab === "graveyard"
+        ? "Spotting abandoned competitor issues & switching triggers!"
+        : "Click any quadrant or pain cluster below to filter the sample quotes.";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50/70 px-5 py-4 text-sm text-indigo-950">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2 font-semibold">
-            <Sparkles className="size-4" />
+    <div className="animate-fade-up space-y-6">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-indigo-200/90 bg-gradient-to-r from-indigo-50/90 via-violet-50/60 to-teal-50/80 px-5 py-4 text-sm text-indigo-950 shadow-xs lg:flex-row lg:items-center">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 font-semibold text-indigo-900">
+            <Sparkles className="size-4 text-indigo-600" />
             Interactive Offline Demo · Zero Live API Calls
           </div>
-          <p className="text-xs opacity-90">
+          <p className="max-w-2xl text-xs leading-relaxed opacity-90">
             This example uses simulated quotes, source activity and budget signals. It does not show
             live or verified buyer demand.
           </p>
+          <div className="pt-1.5">
+            <Button asChild size="sm">
+              <Link href="/app/new">
+                Scan Your Own Product
+                <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
-        <Button asChild size="sm">
-          <Link href="/app/new">
-            Scan Your Own Product
-            <ArrowRight className="size-4" />
-          </Link>
-        </Button>
+        <DemandDetectiveMascot mood={demoMascotMood} size="sm" speech={demoMascotSpeech} />
       </div>
 
       <div className="space-y-1">

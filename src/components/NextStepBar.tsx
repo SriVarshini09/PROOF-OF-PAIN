@@ -24,10 +24,12 @@ export function NextStepBar({
   return (
     <aside
       aria-label="What to do next"
-      className="bg-secondary/50 flex flex-col justify-between gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
+      className="flex flex-col justify-between gap-3 rounded-xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50/75 via-white to-teal-50/70 px-4 py-3.5 shadow-xs sm:flex-row sm:items-center sm:px-5"
     >
       <div className="flex items-start gap-2.5">
-        <Compass className="text-primary mt-0.5 size-4 shrink-0" />
+        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-indigo-100 text-indigo-700">
+          <Compass className="size-3.5" />
+        </span>
         <div className="space-y-0.5">
           <p className="text-xs font-semibold tracking-tight sm:text-sm">Next: {title}</p>
           <p className="text-muted-foreground text-xs">{description}</p>

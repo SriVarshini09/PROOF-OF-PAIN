@@ -224,7 +224,7 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
           {whiteLabel ? (
             <div className="flex min-w-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
-              <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 via-violet-600 to-teal-500 text-xs font-extrabold text-white shadow-xs">
                 VD
               </span>
               <span className="truncate">Validation Dossier</span>
@@ -234,7 +234,7 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
               href="/"
               className="flex min-w-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
             >
-              <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 via-violet-600 to-teal-500 text-xs font-extrabold text-white shadow-xs">
                 PP
               </span>
               <span>Proof of Pain</span>
