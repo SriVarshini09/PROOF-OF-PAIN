@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { dossiers, getDb, products, scans, workspaces } from "@/db";
+import { resolveActiveWorkspace } from "@/lib/auth";
 import { getPlanEntitlements } from "@/lib/billing";
 import { generateDossierSlug } from "@/lib/dossiers";
 import { uuidParamSchema } from "@/lib/validation/scanSchemas";
@@ -32,6 +33,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   }
 
   const db = getDb();
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+
   const [scanRow] = await db.select().from(scans).where(eq(scans.id, parsedId.data)).limit(1);
   if (!scanRow) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
@@ -44,6 +50,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     .limit(1);
   if (!productRow) {
     return NextResponse.json({ error: "Product not found for scan" }, { status: 404 });
+  }
+  if (productRow.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json(
+      { error: "Not authorized to publish a dossier for this scan" },
+      { status: 403 }
+    );
   }
 
   const [workspaceRow] = await db

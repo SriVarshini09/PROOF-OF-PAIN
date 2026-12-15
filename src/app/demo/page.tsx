@@ -7,9 +7,20 @@ import { Button } from "@/components/ui/button";
 import { buildDemoScanFixture } from "@/lib/demo/sampleScan";
 
 export const metadata: Metadata = {
-  title: "Interactive Demo — Proof of Pain",
+  title: "Interactive Demo",
   description:
     "Explore a complete deterministic Proof of Pain scan (Verdict, Budget-Proof 2x2 Matrix, Pain Clusters, Homepage Copy Audit, Competitor Graveyard, and Two-Mode Drafts) with zero sign-up.",
+  openGraph: {
+    title: "Interactive Demo — Proof of Pain",
+    description:
+      "Explore a complete deterministic Proof of Pain scan (Verdict, Budget-Proof 2x2 Matrix, Pain Clusters, Homepage Copy Audit, Competitor Graveyard, and Two-Mode Drafts) with zero sign-up.",
+    url: "/demo",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Interactive Demo — Proof of Pain",
+    description: "Explore a complete deterministic Proof of Pain scan with zero sign-up.",
+  },
 };
 
 export default function DemoPage() {

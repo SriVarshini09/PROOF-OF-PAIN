@@ -82,7 +82,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ s
   }
 
   const viewerCtx = await resolveActiveWorkspace(request, db);
-  if (viewerCtx.workspace && viewerCtx.workspace.id !== productRow.workspaceId) {
+  if (!viewerCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+  if (viewerCtx.workspace.id !== productRow.workspaceId) {
     return NextResponse.json({ error: "Not authorized to update this dossier" }, { status: 403 });
   }
 

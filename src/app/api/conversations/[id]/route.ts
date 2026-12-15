@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { conversations, getDb } from "@/db";
+import { resolveActiveWorkspace } from "@/lib/auth";
+import { scrubPii } from "@/lib/compliance/piiScrubber";
 import { computeFollowUpSchedule } from "@/lib/tracker/conversations";
 import { updateConversationRequestSchema, uuidParamSchema } from "@/lib/validation/scanSchemas";
 
@@ -33,6 +35,11 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }
 
   const db = getDb();
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+
   const [existing] = await db
     .select()
     .from(conversations)
@@ -41,6 +48,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   if (!existing) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+  }
+
+  if (existing.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json(
+      { error: "Not authorized to update this conversation" },
+      { status: 403 }
+    );
   }
 
   const nextStatus = parsed.data.status ?? existing.status;
@@ -66,13 +80,26 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     explicitFollowUpDueAt: explicitFollowUpDue,
   });
 
+  const nextNotes =
+    parsed.data.notes !== undefined
+      ? parsed.data.notes
+        ? scrubPii(parsed.data.notes).cleanText
+        : null
+      : existing.notes;
+
+  const nextNotFitReason =
+    parsed.data.notFitReason !== undefined
+      ? parsed.data.notFitReason
+        ? scrubPii(parsed.data.notFitReason).cleanText
+        : null
+      : existing.notFitReason;
+
   const [updated] = await db
     .update(conversations)
     .set({
       status: nextStatus,
-      notFitReason:
-        parsed.data.notFitReason !== undefined ? parsed.data.notFitReason : existing.notFitReason,
-      notes: parsed.data.notes !== undefined ? parsed.data.notes : existing.notes,
+      notFitReason: nextNotFitReason,
+      notes: nextNotes,
       lastContactedAt: schedule.lastContactedAt,
       followUpDueAt: schedule.followUpDueAt,
     })
@@ -82,7 +109,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   return NextResponse.json({ conversation: updated });
 }
 
-export async function DELETE(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const parsedId = uuidParamSchema.safeParse(id);
   if (!parsedId.success) {
@@ -90,14 +117,29 @@ export async function DELETE(_request: NextRequest, context: { params: Promise<{
   }
 
   const db = getDb();
-  const deleted = await db
-    .delete(conversations)
-    .where(eq(conversations.id, parsedId.data))
-    .returning({ id: conversations.id });
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
 
-  if (deleted.length === 0) {
+  const [existing] = await db
+    .select({ id: conversations.id, workspaceId: conversations.workspaceId })
+    .from(conversations)
+    .where(eq(conversations.id, parsedId.data))
+    .limit(1);
+
+  if (!existing) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ deleted: true, id: parsedId.data });
+  if (existing.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json(
+      { error: "Not authorized to delete this conversation" },
+      { status: 403 }
+    );
+  }
+
+  await db.delete(conversations).where(eq(conversations.id, existing.id));
+
+  return NextResponse.json({ deleted: true, id: existing.id });
 }

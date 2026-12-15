@@ -3,8 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { competitors, getDb, problemStatements, products, scans } from "@/db";
 import { attachVisitorCookie, ensureActiveWorkspace } from "@/lib/auth";
 import { checkCanRunNewScan } from "@/lib/billing";
-import { BlockedDomainError } from "@/lib/compliance/domainGuard";
-import { SsrfBlockedError, readUrlSafely } from "@/lib/compliance/urlReader";
+import { BlockedDomainError, assertAllowedSourceUrl } from "@/lib/compliance/domainGuard";
+import { SsrfBlockedError, readUrlSafely, validateSafeUrlSyntax } from "@/lib/compliance/urlReader";
 import { canonicalizeUrl } from "@/lib/connectors/types";
 import {
   computeScanCacheKey,
@@ -88,6 +88,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Validate competitor URLs against SSRF & blocked-domain guardrails before any work
+  if (competitorInputs && competitorInputs.length > 0) {
+    for (const competitor of competitorInputs) {
+      if (!competitor.url) continue;
+      try {
+        validateSafeUrlSyntax(competitor.url);
+        assertAllowedSourceUrl(competitor.url, "request");
+      } catch (err) {
+        if (err instanceof SsrfBlockedError || err instanceof BlockedDomainError) {
+          return NextResponse.json({ error: err.message }, { status: 400 });
+        }
+        return NextResponse.json({ error: "Invalid competitor URL" }, { status: 400 });
+      }
+    }
+  }
+
   // 3. SSRF-safe URL reading with <300 char Firecrawl/Jina fallback
   let homepageMarkdown: string | null = null;
   let pageTitle: string | null = null;
@@ -121,11 +137,18 @@ export async function POST(request: NextRequest) {
 
   const db = getDb();
 
-  // 4. 24-hour canonical URL cache check (unless forceFresh is explicitly requested)
+  // 4. Resolve or create workspace before checking workspace-scoped cache or credits
+  const workspaceCtx = await ensureActiveWorkspace(request, db);
+  const workspaceRow = workspaceCtx.workspace;
+
+  // 5. 24-hour canonical URL cache check scoped strictly to the active workspace
   if (url && !forceFresh && isCacheableCanonicalUrl(canonicalProductUrl)) {
-    const cacheLookup = await lookupCachedScan(canonicalProductUrl, { db });
+    const cacheLookup = await lookupCachedScan(canonicalProductUrl, {
+      db,
+      workspaceId: workspaceRow.id,
+    });
     if (cacheLookup.hit) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         {
           scanId: cacheLookup.scanId,
           cached: true,
@@ -135,14 +158,12 @@ export async function POST(request: NextRequest) {
         },
         { status: 200 }
       );
+      if (workspaceCtx.isNewVisitor && workspaceCtx.visitorToken) {
+        attachVisitorCookie(response, workspaceCtx.visitorToken);
+      }
+      return response;
     }
-  } else if (url && forceFresh) {
-    await invalidateScanCache(canonicalProductUrl);
   }
-
-  // 5. Resolve or create workspace and enforce credit / auth gate
-  const workspaceCtx = await ensureActiveWorkspace(request, db);
-  const workspaceRow = workspaceCtx.workspace;
 
   const allowance = checkCanRunNewScan({
     planTier: workspaceRow.planTier,
@@ -163,6 +184,10 @@ export async function POST(request: NextRequest) {
       attachVisitorCookie(response, workspaceCtx.visitorToken);
     }
     return response;
+  }
+
+  if (url && forceFresh) {
+    await invalidateScanCache(canonicalProductUrl, { workspaceId: workspaceRow.id });
   }
 
   // 6. Step 1 AI Extraction (Claude Sonnet via Vercel AI SDK)

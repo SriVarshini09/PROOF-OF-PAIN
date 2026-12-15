@@ -6,9 +6,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Pricing — Proof of Pain",
+  title: "Pricing",
   description:
     "Start with 1 free Turnstile-protected demand check. Upgrade to Validation Pack ($29 one-time), Growth / Radar ($49/mo), or Studio / Agency ($149/mo).",
+  openGraph: {
+    title: "Pricing — Proof of Pain",
+    description:
+      "Start with 1 free Turnstile-protected demand check. Upgrade to Validation Pack ($29 one-time), Growth / Radar ($49/mo), or Studio / Agency ($149/mo).",
+    url: "/pricing",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Pricing — Proof of Pain",
+    description: "Start with 1 free Turnstile-protected demand check. Upgrade when you are ready.",
+  },
 };
 
 export default function PricingPage() {

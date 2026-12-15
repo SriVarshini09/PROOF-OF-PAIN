@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { evidenceItems, getDb, outreachDrafts, products, scans } from "@/db";
+import { resolveActiveWorkspace } from "@/lib/auth";
 import {
   generateDraftsForEvidence,
   hasAllowedPublicAuthorLink,
@@ -42,6 +43,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   }
 
   const db = getDb();
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+
   const [evidenceRow] = await db
     .select()
     .from(evidenceItems)
@@ -50,6 +56,19 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   if (!evidenceRow) {
     return NextResponse.json({ error: "Evidence item not found" }, { status: 404 });
+  }
+
+  const [scanRow] = await db.select().from(scans).where(eq(scans.id, evidenceRow.scanId)).limit(1);
+
+  const [productRow] = scanRow
+    ? await db.select().from(products).where(eq(products.id, scanRow.productId)).limit(1)
+    : [];
+
+  if (!productRow || productRow.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json(
+      { error: "Not authorized to generate drafts for this evidence item" },
+      { status: 403 }
+    );
   }
 
   if (
@@ -63,12 +82,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       { status: 400 }
     );
   }
-
-  const [scanRow] = await db.select().from(scans).where(eq(scans.id, evidenceRow.scanId)).limit(1);
-
-  const [productRow] = scanRow
-    ? await db.select().from(products).where(eq(products.id, scanRow.productId)).limit(1)
-    : [];
 
   const generated = await generateDraftsForEvidence(evidenceRow, {
     productName: productRow?.name ?? "Your Product",

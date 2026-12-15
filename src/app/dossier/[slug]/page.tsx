@@ -148,11 +148,21 @@ export async function generateMetadata({
   }
 
   return {
-    title: "Validation Dossier | Proof of Pain",
+    title: "Validation Dossier",
     description:
       "Verifiable commercial demand dossier with verbatim buyer quotes and deterministic verdict.",
     openGraph: {
+      title: "Validation Dossier | Proof of Pain",
+      description:
+        "Verifiable commercial demand dossier with verbatim buyer quotes and deterministic verdict.",
       images: [{ url: ogImageUrl, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Validation Dossier | Proof of Pain",
+      description:
+        "Verifiable commercial demand dossier with verbatim buyer quotes and deterministic verdict.",
+      images: [ogImageUrl],
     },
   };
 }
