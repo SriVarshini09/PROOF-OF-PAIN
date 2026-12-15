@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { evidenceItems, getDb, products, scans } from "@/db";
+import { resolveActiveWorkspace } from "@/lib/auth";
 import { formatScanAsCsv, formatScanAsMarkdown } from "@/lib/export/scanExport";
 import { exportFormatSchema, uuidParamSchema } from "@/lib/validation/scanSchemas";
 
@@ -21,34 +22,43 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   }
 
   const db = getDb();
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+
   const [scanRow] = await db.select().from(scans).where(eq(scans.id, parsedId.data)).limit(1);
   if (!scanRow) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
   }
 
-  const [productRows, evidenceRows] = await Promise.all([
-    db.select().from(products).where(eq(products.id, scanRow.productId)).limit(1),
-    db
-      .select({
-        id: evidenceItems.id,
-        source: evidenceItems.source,
-        canonicalUrl: evidenceItems.canonicalUrl,
-        authorHandle: evidenceItems.authorHandle,
-        authorPublicLink: evidenceItems.authorPublicLink,
-        publishedAt: evidenceItems.publishedAt,
-        verifiedQuote: evidenceItems.verifiedQuote,
-        painScore: evidenceItems.painScore,
-        budgetTier: evidenceItems.budgetTier,
-        budgetQuote: evidenceItems.budgetQuote,
-        intentType: evidenceItems.intentType,
-        leadRank: evidenceItems.leadRank,
-      })
-      .from(evidenceItems)
-      .where(eq(evidenceItems.scanId, scanRow.id))
-      .orderBy(desc(evidenceItems.leadRank)),
-  ]);
+  const [productRow] = await db
+    .select()
+    .from(products)
+    .where(eq(products.id, scanRow.productId))
+    .limit(1);
+  if (!productRow || productRow.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json({ error: "Not authorized to export this scan" }, { status: 403 });
+  }
 
-  const productRow = productRows[0];
+  const evidenceRows = await db
+    .select({
+      id: evidenceItems.id,
+      source: evidenceItems.source,
+      canonicalUrl: evidenceItems.canonicalUrl,
+      authorHandle: evidenceItems.authorHandle,
+      authorPublicLink: evidenceItems.authorPublicLink,
+      publishedAt: evidenceItems.publishedAt,
+      verifiedQuote: evidenceItems.verifiedQuote,
+      painScore: evidenceItems.painScore,
+      budgetTier: evidenceItems.budgetTier,
+      budgetQuote: evidenceItems.budgetQuote,
+      intentType: evidenceItems.intentType,
+      leadRank: evidenceItems.leadRank,
+    })
+    .from(evidenceItems)
+    .where(eq(evidenceItems.scanId, scanRow.id))
+    .orderBy(desc(evidenceItems.leadRank));
   const exportPayload = {
     scanId: scanRow.id,
     productName: productRow?.name ?? "Unknown Product",

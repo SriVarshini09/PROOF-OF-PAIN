@@ -3,7 +3,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock, ExternalLink, Loader2, Quote, Save, Sparkles, Target, Trash2 } from "lucide-react";
+import {
+  Clock,
+  ExternalLink,
+  Loader2,
+  MessageSquareText,
+  PlayCircle,
+  Quote,
+  Save,
+  Sparkles,
+  Target,
+  Trash2,
+} from "lucide-react";
+import { NextStepBar } from "@/components/NextStepBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -219,10 +231,16 @@ export default function ConversationTrackerPage() {
 
       {error ? (
         <div
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+          role="status"
+          className={
+            error.includes("HTTP 500")
+              ? "rounded-lg border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-sky-950"
+              : "rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+          }
         >
-          {error}
+          {error.includes("HTTP 500")
+            ? "Conversation storage is offline in preview mode. Run a demand scan or inspect sample Two-Mode outreach drafts in the interactive demo."
+            : error}
         </div>
       ) : null}
 
@@ -293,14 +311,31 @@ export default function ConversationTrackerPage() {
       {/* Conversation Cards */}
       {visibleItems.length === 0 ? (
         <Card>
-          <CardContent className="space-y-3 py-12 text-center text-sm">
-            <p className="text-muted-foreground">
-              No tracked conversations in this stage yet. Click &ldquo;Track Conversation&rdquo; on
-              any proof card in a scan.
-            </p>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/app/new">Start a Demand Scan</Link>
-            </Button>
+          <CardContent className="mx-auto max-w-md space-y-4 py-12 text-center">
+            <div className="bg-secondary mx-auto flex size-11 items-center justify-center rounded-full">
+              <MessageSquareText className="text-muted-foreground size-5" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold">
+                No tracked conversations in this stage yet
+              </h2>
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                Click &ldquo;Track Conversation&rdquo; on any verified proof card in a scan to save
+                public replies, get 4-day follow-up nudges, and calibrate future scans on what earns
+                replies.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild size="sm">
+                <Link href="/app/new">Start a Demand Scan</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/demo">
+                  <PlayCircle className="size-3.5" />
+                  See Sample Drafts in Demo
+                </Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : (
@@ -444,6 +479,13 @@ export default function ConversationTrackerPage() {
           })}
         </div>
       )}
+
+      <NextStepBar
+        title="Automate fresh 7-day buyer leads with Weekly Pain Radar"
+        description="Get weekly email or Slack alerts when new high-budget buyers mention your pain or abandon a competitor."
+        primaryAction={{ label: "Configure Radar", href: "/app/radar" }}
+        secondaryAction={{ label: "Back to Dashboard", href: "/app" }}
+      />
     </div>
   );
 }

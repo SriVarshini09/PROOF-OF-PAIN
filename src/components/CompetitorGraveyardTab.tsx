@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { OutreachDraftPanel } from "./OutreachDraftPanel";
 
 interface CompetitorGraveyardTabProps {
+  isExample?: boolean;
   competitors: Competitor[];
   evidence: StreamedEvidenceItem[];
   outreachDrafts: Record<string, OutreachDraft[]>;
@@ -67,6 +68,7 @@ export function isGraveyardOrSwitchingItem(
 }
 
 export function CompetitorGraveyardTab({
+  isExample = false,
   competitors,
   evidence,
   outreachDrafts,
@@ -228,15 +230,19 @@ export function CompetitorGraveyardTab({
                 ) : null}
 
                 <div className="flex items-center justify-end text-xs">
-                  <a
-                    href={item.canonicalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-foreground inline-flex items-center gap-1 font-medium hover:underline"
-                  >
-                    View source thread
-                    <ExternalLink className="size-3.5" />
-                  </a>
+                  {isExample ? (
+                    <Badge variant="outline">Sample quote</Badge>
+                  ) : (
+                    <a
+                      href={item.canonicalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-foreground inline-flex items-center gap-1 font-medium hover:underline"
+                    >
+                      View source thread
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  )}
                 </div>
               </CardContent>
             </Card>

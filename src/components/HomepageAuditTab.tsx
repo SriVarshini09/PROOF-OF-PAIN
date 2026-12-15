@@ -17,12 +17,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface HomepageAuditTabProps {
+  isExample?: boolean;
   audit: HomepageAudit | null;
   evidenceById: ReadonlyMap<string, StreamedEvidenceItem>;
   isRunning: boolean;
 }
 
-export function HomepageAuditTab({ audit, evidenceById, isRunning }: HomepageAuditTabProps) {
+export function HomepageAuditTab({
+  isExample = false,
+  audit,
+  evidenceById,
+  isRunning,
+}: HomepageAuditTabProps) {
   const [copiedHeroIdx, setCopiedHeroIdx] = useState<number | null>(null);
 
   const handleCopyHero = async (idx: number, headline: string, subheadline: string) => {
@@ -57,14 +63,14 @@ export function HomepageAuditTab({ audit, evidenceById, isRunning }: HomepageAud
         {items.map((ev) => (
           <a
             key={ev.id}
-            href={ev.canonicalUrl}
+            href={isExample ? undefined : ev.canonicalUrl}
             target="_blank"
             rel="noopener noreferrer"
             title={ev.verifiedQuote}
             className="bg-secondary hover:bg-secondary/80 text-secondary-foreground inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition"
           >
             <span className="max-w-[220px] truncate">&ldquo;{ev.verifiedQuote}&rdquo;</span>
-            <ExternalLink className="size-3 shrink-0" />
+            {!isExample && <ExternalLink className="size-3 shrink-0" />}
           </a>
         ))}
       </div>
@@ -81,7 +87,9 @@ export function HomepageAuditTab({ audit, evidenceById, isRunning }: HomepageAud
             Jargon vs. Buyer Language Mismatches ({audit.mismatchesJson.length})
           </CardTitle>
           <CardDescription>
-            Every diff is locked to verified buyer quotes from this scan.
+            {isExample
+              ? "Each edit references sample quotes."
+              : "Every diff is locked to verified buyer quotes from this scan."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -100,7 +108,7 @@ export function HomepageAuditTab({ audit, evidenceById, isRunning }: HomepageAud
                   <ArrowRight className="text-muted-foreground hidden size-4 md:block" />
                   <div className="rounded-md border border-emerald-200 bg-emerald-50/70 p-3">
                     <div className="text-[11px] font-semibold tracking-wide text-emerald-800 uppercase">
-                      Verified Buyer Language
+                      {isExample ? "Sample Buyer Language" : "Verified Buyer Language"}
                     </div>
                     <p className="mt-1 text-sm text-emerald-950">
                       &ldquo;{item.buyerLanguage}&rdquo;
@@ -123,7 +131,8 @@ export function HomepageAuditTab({ audit, evidenceById, isRunning }: HomepageAud
             Quote-Cited Hero Rewrites ({audit.heroRewritesJson.length})
           </CardTitle>
           <CardDescription>
-            Drop-in hero headline and subheadline variants grounded in verified buyer quotes.
+            Drop-in hero headline and subheadline variants grounded in{" "}
+            {isExample ? "sample" : "verified"} buyer quotes.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

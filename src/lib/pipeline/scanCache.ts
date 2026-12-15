@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { and, desc, eq, gte } from "drizzle-orm";
 import type { Redis } from "@upstash/redis";
-import { getDb, scans, type Database } from "@/db";
+import { getDb, products, scans, type Database } from "@/db";
 import { canonicalizeUrl } from "@/lib/connectors/types";
 import { getRedisClient } from "@/lib/services/redis";
 
@@ -31,6 +31,10 @@ export function computeScanCacheKey(canonicalUrl: string): string {
   return `${SCAN_CACHE_PREFIX}${digest}`;
 }
 
+function buildRedisCacheKey(cacheKey: string, workspaceId?: string): string {
+  return workspaceId ? `${cacheKey}:ws:${workspaceId}` : cacheKey;
+}
+
 export interface ScanCacheHit {
   hit: true;
   scanId: string;
@@ -54,7 +58,11 @@ export interface ScanCacheDeps {
 
 export async function lookupCachedScan(
   canonicalUrl: string,
-  options: ScanCacheDeps & { forceFresh?: boolean; excludeScanId?: string } = {}
+  options: ScanCacheDeps & {
+    forceFresh?: boolean;
+    excludeScanId?: string;
+    workspaceId?: string;
+  } = {}
 ): Promise<ScanCacheLookupResult> {
   const cacheKey = computeScanCacheKey(canonicalUrl);
 
@@ -66,21 +74,33 @@ export async function lookupCachedScan(
   const cutoff = new Date(now.getTime() - SCAN_CACHE_TTL_MS);
   const db = options.db ?? getDb();
   const redis = options.redis !== undefined ? options.redis : getRedisClient();
+  const redisKey = buildRedisCacheKey(cacheKey, options.workspaceId);
 
   // 1. Check Upstash Redis first
   if (redis) {
     try {
-      const cachedScanId = await redis.get<string>(cacheKey);
+      const cachedScanId = await redis.get<string>(redisKey);
       if (cachedScanId && cachedScanId !== options.excludeScanId) {
-        const [scanRow] = await db
-          .select({
-            id: scans.id,
-            status: scans.status,
-            completedAt: scans.completedAt,
-          })
-          .from(scans)
-          .where(eq(scans.id, cachedScanId))
-          .limit(1);
+        const [scanRow] = options.workspaceId
+          ? await db
+              .select({
+                id: scans.id,
+                status: scans.status,
+                completedAt: scans.completedAt,
+              })
+              .from(scans)
+              .innerJoin(products, eq(scans.productId, products.id))
+              .where(and(eq(scans.id, cachedScanId), eq(products.workspaceId, options.workspaceId)))
+              .limit(1)
+          : await db
+              .select({
+                id: scans.id,
+                status: scans.status,
+                completedAt: scans.completedAt,
+              })
+              .from(scans)
+              .where(eq(scans.id, cachedScanId))
+              .limit(1);
 
         if (
           scanRow &&
@@ -103,21 +123,39 @@ export async function lookupCachedScan(
   }
 
   // 2. Fallback to Postgres scans.cache_key lookup within 24h
-  const rows = await db
-    .select({
-      id: scans.id,
-      completedAt: scans.completedAt,
-    })
-    .from(scans)
-    .where(
-      and(
-        eq(scans.cacheKey, cacheKey),
-        eq(scans.status, "completed"),
-        gte(scans.completedAt, cutoff)
-      )
-    )
-    .orderBy(desc(scans.completedAt))
-    .limit(5);
+  const rows = options.workspaceId
+    ? await db
+        .select({
+          id: scans.id,
+          completedAt: scans.completedAt,
+        })
+        .from(scans)
+        .innerJoin(products, eq(scans.productId, products.id))
+        .where(
+          and(
+            eq(scans.cacheKey, cacheKey),
+            eq(scans.status, "completed"),
+            gte(scans.completedAt, cutoff),
+            eq(products.workspaceId, options.workspaceId)
+          )
+        )
+        .orderBy(desc(scans.completedAt))
+        .limit(5)
+    : await db
+        .select({
+          id: scans.id,
+          completedAt: scans.completedAt,
+        })
+        .from(scans)
+        .where(
+          and(
+            eq(scans.cacheKey, cacheKey),
+            eq(scans.status, "completed"),
+            gte(scans.completedAt, cutoff)
+          )
+        )
+        .orderBy(desc(scans.completedAt))
+        .limit(5);
 
   const match = rows.find((row) => row.id !== options.excludeScanId && row.completedAt);
   if (!match || !match.completedAt) {
@@ -131,7 +169,7 @@ export async function lookupCachedScan(
       Math.floor((match.completedAt.getTime() + SCAN_CACHE_TTL_MS - now.getTime()) / 1000)
     );
     try {
-      await redis.set(cacheKey, match.id, { ex: remainingSeconds });
+      await redis.set(redisKey, match.id, { ex: remainingSeconds });
     } catch {
       // Non-fatal
     }
@@ -147,7 +185,7 @@ export async function lookupCachedScan(
 }
 
 export async function writeScanCache(
-  params: { scanId: string; canonicalUrl: string },
+  params: { scanId: string; canonicalUrl: string; workspaceId?: string },
   deps: ScanCacheDeps = {}
 ): Promise<string | null> {
   if (!isCacheableCanonicalUrl(params.canonicalUrl)) {
@@ -161,8 +199,9 @@ export async function writeScanCache(
   await db.update(scans).set({ cacheKey }).where(eq(scans.id, params.scanId));
 
   if (redis) {
+    const redisKey = buildRedisCacheKey(cacheKey, params.workspaceId);
     try {
-      await redis.set(cacheKey, params.scanId, { ex: SCAN_CACHE_TTL_SECONDS });
+      await redis.set(redisKey, params.scanId, { ex: SCAN_CACHE_TTL_SECONDS });
     } catch {
       // Non-fatal
     }
@@ -173,7 +212,7 @@ export async function writeScanCache(
 
 export async function invalidateScanCache(
   canonicalUrl: string,
-  deps: Pick<ScanCacheDeps, "redis"> = {}
+  deps: Pick<ScanCacheDeps, "redis"> & { workspaceId?: string } = {}
 ): Promise<void> {
   if (!isCacheableCanonicalUrl(canonicalUrl)) {
     return;
@@ -185,8 +224,9 @@ export async function invalidateScanCache(
   }
 
   const cacheKey = computeScanCacheKey(canonicalUrl);
+  const redisKey = buildRedisCacheKey(cacheKey, deps.workspaceId);
   try {
-    await redis.del(cacheKey);
+    await redis.del(redisKey);
   } catch {
     // Non-fatal
   }

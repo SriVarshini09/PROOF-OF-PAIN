@@ -6,7 +6,6 @@ import {
   ArrowRight,
   CheckCircle2,
   DollarSign,
-  ExternalLink,
   MessageSquarePlus,
   Quote,
   Sparkles,
@@ -30,6 +29,14 @@ import {
 } from "@/lib/scoring/matrix";
 
 type DemoTab = "proof" | "homepage_audit" | "graveyard";
+
+const SOURCE_LABELS: Record<string, string> = {
+  hacker_news: "Hacker News",
+  github: "GitHub",
+  stack_exchange: "Stack Exchange",
+  exa: "Exa Search",
+  fallback: "Public Web",
+};
 
 export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
   const [activeTab, setActiveTab] = useState<DemoTab>("proof");
@@ -85,9 +92,8 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             Interactive Offline Demo · Zero Live API Calls
           </div>
           <p className="text-xs opacity-90">
-            Explore a complete deterministic Proof of Pain scan for a B2B SOC 2 compliance tool
-            (AuditPulse) including Budget-Proof Matrix, Pain Clusters, Homepage Copy Audit,
-            Competitor Graveyard, and Two-Mode Drafts.
+            This example uses simulated quotes, source activity and budget signals. It does not show
+            live or verified buyer demand.
           </p>
         </div>
         <Button asChild size="sm">
@@ -108,13 +114,13 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
       </div>
 
       <div className="border-b" role="tablist" aria-label="Demo scan sections">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-nowrap gap-1 overflow-x-auto overflow-y-hidden">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "proof"}
             onClick={() => setActiveTab("proof")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "proof"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -127,7 +133,7 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             role="tab"
             aria-selected={activeTab === "homepage_audit"}
             onClick={() => setActiveTab("homepage_audit")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "homepage_audit"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -140,7 +146,7 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             role="tab"
             aria-selected={activeTab === "graveyard"}
             onClick={() => setActiveTab("graveyard")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "graveyard"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -153,12 +159,14 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
 
       {activeTab === "homepage_audit" ? (
         <HomepageAuditTab
+          isExample
           audit={fixture.homepageAudit}
           evidenceById={evidenceById}
           isRunning={false}
         />
       ) : activeTab === "graveyard" ? (
         <CompetitorGraveyardTab
+          isExample
           competitors={fixture.competitors}
           evidence={fixture.evidence}
           outreachDrafts={fixture.outreachDrafts}
@@ -174,11 +182,11 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-5" />
-                  <span className="text-xl font-bold">Verdict: Go</span>
+                  <span className="text-xl font-bold">Example verdict: Go</span>
                 </div>
                 <p className="text-sm opacity-90">
-                  Strong 90-day buyer demand with verifiable commercial budget proof (≥20 strong
-                  matches and ≥5 with active spend or costly workaround).
+                  This sample meets the Go threshold: at least 20 strong matches, including 5 with
+                  active spend or costly workarounds.
                 </p>
               </div>
               <div className="flex items-center gap-6 text-sm">
@@ -194,9 +202,14 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             </div>
           </div>
 
-          <SourceHealthBar sourceHealth={fixture.scan.sourceHealthJson} isRunning={false} />
+          <SourceHealthBar
+            isExample
+            sourceHealth={fixture.scan.sourceHealthJson}
+            isRunning={false}
+          />
 
           <BudgetProofMatrix
+            isExample
             matrix={fixture.matrix}
             selectedQuadrant={selectedQuadrant}
             onSelectQuadrant={setSelectedQuadrant}
@@ -232,7 +245,7 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
                     : "bg-secondary text-secondary-foreground"
                 }`}
               >
-                {src}
+                {SOURCE_LABELS[src] ?? src.replace(/_/g, " ")}
               </button>
             ))}
           </div>
@@ -254,17 +267,11 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
                         <Badge variant="secondary">Rank {item.leadRank}</Badge>
                         <Badge variant="outline">Pain {item.painScore}/5</Badge>
                         <Badge variant="outline">{QUADRANT_META[quadrant].label}</Badge>
-                        <Badge variant="outline">{item.source}</Badge>
+                        <Badge variant="outline">
+                          {SOURCE_LABELS[item.source] ?? item.source.replace(/_/g, " ")}
+                        </Badge>
                       </div>
-                      <a
-                        href={item.canonicalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                      >
-                        Source link
-                        <ExternalLink className="size-3.5" />
-                      </a>
+                      <Badge variant="outline">Sample quote</Badge>
                     </div>
 
                     <blockquote className="border-primary/40 flex gap-2 border-l-2 pl-3 text-sm leading-relaxed">

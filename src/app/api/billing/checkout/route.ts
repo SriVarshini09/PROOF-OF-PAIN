@@ -3,13 +3,25 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { attachVisitorCookie, ensureActiveWorkspace } from "@/lib/auth";
 import { createCheckoutSession } from "@/lib/billing";
-import { getEnv } from "@/lib/env";
+import { getAppOrigin } from "@/lib/seo";
 
 const checkoutRequestSchema = z.object({
   planTier: z.enum(["starter", "pro", "agency"]),
   successUrl: z.string().url().optional(),
   cancelUrl: z.string().url().optional(),
 });
+
+function isSameOriginRedirectUrl(rawUrl: string, allowedOrigin: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+    return parsed.origin === allowedOrigin;
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(request: NextRequest) {
   let rawBody: unknown;
@@ -30,8 +42,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const env = getEnv();
-  const appUrl = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+  const appOrigin = getAppOrigin();
+
+  if (parsed.data.successUrl && !isSameOriginRedirectUrl(parsed.data.successUrl, appOrigin)) {
+    return NextResponse.json(
+      { error: "successUrl must match the application origin" },
+      { status: 400 }
+    );
+  }
+
+  if (parsed.data.cancelUrl && !isSameOriginRedirectUrl(parsed.data.cancelUrl, appOrigin)) {
+    return NextResponse.json(
+      { error: "cancelUrl must match the application origin" },
+      { status: 400 }
+    );
+  }
 
   let workspaceId = "anonymous-preview";
   let userEmail: string | null = null;
@@ -55,8 +80,8 @@ export async function POST(request: NextRequest) {
       workspaceId,
       userEmail,
       successUrl:
-        parsed.data.successUrl ?? `${appUrl}/app/history?upgraded=${parsed.data.planTier}`,
-      cancelUrl: parsed.data.cancelUrl ?? `${appUrl}/pricing`,
+        parsed.data.successUrl ?? `${appOrigin}/app/history?upgraded=${parsed.data.planTier}`,
+      cancelUrl: parsed.data.cancelUrl ?? `${appOrigin}/pricing`,
     });
 
     const response = NextResponse.json(session, { status: 200 });
@@ -64,8 +89,10 @@ export async function POST(request: NextRequest) {
       attachVisitorCookie(response, newVisitorToken);
     }
     return response;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unable to create checkout session";
-    return NextResponse.json({ error: message }, { status: 502 });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to create checkout session. Please try again." },
+      { status: 502 }
+    );
   }
 }

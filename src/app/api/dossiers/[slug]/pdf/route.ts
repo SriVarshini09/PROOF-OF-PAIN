@@ -28,7 +28,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ slu
   }
 
   const pdfBytes = generateDossierPdf(result.data);
-  const safeFilename = `proof-of-pain-${slug.replace(/[^a-z0-9-_]/gi, "")}.pdf`;
+  const safeFilename = `proof-of-pain-${result.data.isExample ? "example-" : ""}${slug.replace(/[^a-z0-9-_]/gi, "")}.pdf`;
 
   return new NextResponse(Buffer.from(pdfBytes), {
     status: 200,

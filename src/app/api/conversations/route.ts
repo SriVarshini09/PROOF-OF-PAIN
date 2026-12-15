@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { conversations, evidenceItems, getDb, problemStatements, products, scans } from "@/db";
 import { resolveActiveWorkspace } from "@/lib/auth";
+import { scrubPii } from "@/lib/compliance/piiScrubber";
 import { computeFollowUpSchedule, computeWeeklyGoalProgress } from "@/lib/tracker/conversations";
 import { createConversationRequestSchema } from "@/lib/validation/scanSchemas";
 
@@ -81,6 +82,11 @@ export async function POST(request: NextRequest) {
   }
 
   const db = getDb();
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+
   const [evidenceRow] = await db
     .select()
     .from(evidenceItems)
@@ -101,6 +107,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Workspace not found for evidence item" }, { status: 404 });
   }
 
+  if (productRow.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json(
+      { error: "Not authorized to track conversations for this evidence item" },
+      { status: 403 }
+    );
+  }
+
+  const cleanNotes = parsed.data.notes ? scrubPii(parsed.data.notes).cleanText : null;
+  const cleanNotFitReason = parsed.data.notFitReason
+    ? scrubPii(parsed.data.notFitReason).cleanText
+    : null;
+
   const schedule = computeFollowUpSchedule({
     nextStatus: parsed.data.status,
     previousStatus: null,
@@ -109,11 +127,11 @@ export async function POST(request: NextRequest) {
   const [saved] = await db
     .insert(conversations)
     .values({
-      workspaceId: productRow.workspaceId,
+      workspaceId: workspaceCtx.workspace.id,
       evidenceItemId: evidenceRow.id,
       status: parsed.data.status,
-      notes: parsed.data.notes ?? null,
-      notFitReason: parsed.data.notFitReason ?? null,
+      notes: cleanNotes,
+      notFitReason: cleanNotFitReason,
       lastContactedAt: schedule.lastContactedAt,
       followUpDueAt: schedule.followUpDueAt,
     })
@@ -121,8 +139,8 @@ export async function POST(request: NextRequest) {
       target: [conversations.workspaceId, conversations.evidenceItemId],
       set: {
         status: parsed.data.status,
-        notes: parsed.data.notes ?? null,
-        notFitReason: parsed.data.notFitReason ?? null,
+        notes: cleanNotes,
+        notFitReason: cleanNotFitReason,
         lastContactedAt: schedule.lastContactedAt,
         followUpDueAt: schedule.followUpDueAt,
       },

@@ -15,6 +15,7 @@ const VERDICT_OG_META: Record<string, { label: string; accent: string; bg: strin
 export async function GET(_request: Request, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params;
 
+  let isExample = false;
   let productName = "Validation Dossier";
   let verdictKey = "go";
   let strongCount = 0;
@@ -30,6 +31,7 @@ export async function GET(_request: Request, context: { params: Promise<{ slug: 
     }
     const loaded = await loadDossierBySlug(db, slug, { incrementViews: false });
     if (loaded.status === "ok") {
+      isExample = Boolean(loaded.data.isExample);
       productName = loaded.data.product.name;
       verdictKey = loaded.data.scan.verdict ?? "maybe";
       strongCount = loaded.data.scan.strongCount;
@@ -79,7 +81,11 @@ export async function GET(_request: Request, context: { params: Promise<{ slug: 
             {whiteLabel ? "VD" : "PP"}
           </div>
           <div style={{ fontSize: "24px", fontWeight: 700, letterSpacing: "-0.02em" }}>
-            {whiteLabel ? "Validation Dossier" : "Proof of Pain · Validation Dossier"}
+            {isExample
+              ? "Offline example dossier"
+              : whiteLabel
+                ? "Validation Dossier"
+                : "Proof of Pain · Validation Dossier"}
           </div>
         </div>
 
@@ -129,7 +135,11 @@ export async function GET(_request: Request, context: { params: Promise<{ slug: 
           <span>Strong Matches: {strongCount}</span>
           <span>Budget Proof: {fundedCount}</span>
         </div>
-        <div>Public Non-Social Venues · Verbatim Quote Lock</div>
+        <div>
+          {isExample
+            ? "Illustrative data · Not verified demand"
+            : "Public Non-Social Venues · Verbatim Quote Lock"}
+        </div>
       </div>
     </div>,
     {

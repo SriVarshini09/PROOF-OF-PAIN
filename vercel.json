@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "src/app/api/inngest/route.ts": { "maxDuration": 300 },
+    "src/app/api/scans/route.ts": { "maxDuration": 60 },
+    "src/app/api/scans/[id]/run/route.ts": { "maxDuration": 60 },
+    "src/app/api/evidence/[id]/drafts/route.ts": { "maxDuration": 60 },
+    "src/app/api/dossiers/[slug]/pdf/route.ts": { "maxDuration": 60 },
+    "src/app/api/webhooks/billing/route.ts": { "maxDuration": 30 }
+  },
+  "headers": [
+    {
+      "source": "/api/health",
+      "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }]
+    }
+  ]
+}

@@ -53,7 +53,9 @@ function wrapText(text: string, maxChars: number): string[] {
 
 function buildDossierLines(data: DossierViewData): PdfLine[] {
   const lines: PdfLine[] = [];
-  const verdictLabel = VERDICT_LABELS[data.scan.verdict ?? ""] ?? "PENDING";
+  const verdictLabel = data.isExample
+    ? data.scan.verdict?.toUpperCase()
+    : (VERDICT_LABELS[data.scan.verdict ?? ""] ?? "PENDING");
   const generatedAt =
     (data.scan.completedAt ?? data.dossier.createdAt).toISOString().slice(0, 16).replace("T", " ") +
     " UTC";
@@ -75,7 +77,9 @@ function buildDossierLines(data: DossierViewData): PdfLine[] {
     spacingAfter: 2,
   });
   lines.push({
-    text: `Artifact Slug: /dossier/${data.dossier.slug}   |   Verified Timestamp: ${generatedAt}`,
+    text: data.isExample
+      ? "OFFLINE EXAMPLE - Simulated quotes and metrics, not verified buyer demand."
+      : `Artifact Slug: /dossier/${data.dossier.slug}   |   Verified Timestamp: ${generatedAt}`,
     size: 9,
     spacingAfter: 12,
   });
@@ -94,7 +98,7 @@ function buildDossierLines(data: DossierViewData): PdfLine[] {
     spacingAfter: 4,
   });
   lines.push({
-    text: `Strong Matches (Pain >= 4, 90d): ${data.scan.strongCount}   |   With Budget Proof: ${data.scan.fundedCount}   |   Total Verified Proofs: ${data.evidence.length}`,
+    text: `Strong Matches (Pain >= 4, 90d): ${data.scan.strongCount}   |   With Budget Proof: ${data.scan.fundedCount}   |   Total ${data.isExample ? "Examples" : "Verified Proofs"}: ${data.evidence.length}`,
     size: 10,
     spacingAfter: 6,
   });
@@ -156,7 +160,12 @@ function buildDossierLines(data: DossierViewData): PdfLine[] {
   }
 
   // Top Verified Verbatim Quotes
-  lines.push({ text: "VERIFIED VERBATIM BUYER QUOTES", size: 12, bold: true, spacingAfter: 6 });
+  lines.push({
+    text: data.isExample ? "ILLUSTRATIVE QUOTES" : "VERIFIED VERBATIM BUYER QUOTES",
+    size: 12,
+    bold: true,
+    spacingAfter: 6,
+  });
   for (const item of data.evidence.slice(0, 15)) {
     const dateStr =
       item.publishedAt instanceof Date
@@ -180,11 +189,14 @@ function buildDossierLines(data: DossierViewData): PdfLine[] {
       }
     }
 
-    lines.push({ text: `Source: ${item.canonicalUrl}`, size: 8, spacingAfter: 8 });
+    if (!data.isExample)
+      lines.push({ text: `Source: ${item.canonicalUrl}`, size: 8, spacingAfter: 8 });
   }
 
   lines.push({
-    text: "Compliance: Strictly public non-social sources. Zero private PII persisted. Every quote passed verbatim substring verification.",
+    text: data.isExample
+      ? "Example only. No live sources were checked."
+      : "Compliance: Strictly public non-social sources. Zero private PII persisted. Every quote passed verbatim substring verification.",
     size: 8,
     spacingAfter: 4,
   });
@@ -208,11 +220,18 @@ export function generateDossierPdf(data: DossierViewData): Uint8Array {
   const pageStreams: string[] = [];
   let currentCommands: string[] = [];
   let cursorY = marginTop;
+  const finishPage = () => {
+    if (data.isExample)
+      currentCommands.push(
+        `BT /F2 10 Tf ${marginLeft} 30 Td (OFFLINE EXAMPLE - NOT VERIFIED DEMAND) Tj ET`
+      );
+    pageStreams.push(currentCommands.join("\n"));
+  };
 
   for (const line of allLines) {
     const lineHeight = line.size + 4 + (line.spacingAfter ?? 0);
     if (cursorY - lineHeight < marginBottom && currentCommands.length > 0) {
-      pageStreams.push(currentCommands.join("\n"));
+      finishPage();
       currentCommands = [];
       cursorY = marginTop;
     }
@@ -227,7 +246,7 @@ export function generateDossierPdf(data: DossierViewData): Uint8Array {
   }
 
   if (currentCommands.length > 0 || pageStreams.length === 0) {
-    pageStreams.push(currentCommands.join("\n"));
+    finishPage();
   }
 
   // Assemble PDF objects:

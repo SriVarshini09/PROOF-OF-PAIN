@@ -32,6 +32,14 @@ import type { VerdictCode } from "@/lib/scoring/verdict";
 
 export const dynamic = "force-dynamic";
 
+const SOURCE_DISPLAY_LABELS: Record<string, string> = {
+  hacker_news: "Hacker News",
+  github: "GitHub",
+  stack_exchange: "Stack Exchange",
+  exa: "Exa Search",
+  fallback: "Public Web",
+};
+
 const VERDICT_STYLES: Record<VerdictCode, { label: string; bannerClass: string; summary: string }> =
   {
     go: {
@@ -121,10 +129,14 @@ export async function generateMetadata({
       const verdictText = scan.verdict
         ? (VERDICT_STYLES[scan.verdict]?.label ?? scan.verdict)
         : "Verified";
-      const title = whiteLabel
-        ? `${product.name} — Validation Dossier (${verdictText})`
-        : `${product.name} — ${verdictText}: ${scan.fundedCount} Funded Pain Proofs | Proof of Pain`;
-      const description = `Timestamped 90-day commercial demand dossier for ${product.name}: ${scan.strongCount} strong matches and ${scan.fundedCount} budget-proven buyer quotes from public non-social venues.`;
+      const title = loaded.data.isExample
+        ? `Example dossier — ${product.name}`
+        : whiteLabel
+          ? `${product.name} — Validation Dossier (${verdictText})`
+          : `${product.name} — ${verdictText}: ${scan.fundedCount} Funded Pain Proofs | Proof of Pain`;
+      const description = loaded.data.isExample
+        ? "Offline example with illustrative quotes and metrics, not verified buyer demand."
+        : `Timestamped 90-day commercial demand dossier for ${product.name}: ${scan.strongCount} strong matches and ${scan.fundedCount} budget-proven buyer quotes from public non-social venues.`;
 
       return {
         title,
@@ -148,11 +160,21 @@ export async function generateMetadata({
   }
 
   return {
-    title: "Validation Dossier | Proof of Pain",
+    title: "Validation Dossier",
     description:
       "Verifiable commercial demand dossier with verbatim buyer quotes and deterministic verdict.",
     openGraph: {
+      title: "Validation Dossier | Proof of Pain",
+      description:
+        "Verifiable commercial demand dossier with verbatim buyer quotes and deterministic verdict.",
       images: [{ url: ogImageUrl, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Validation Dossier | Proof of Pain",
+      description:
+        "Verifiable commercial demand dossier with verbatim buyer quotes and deterministic verdict.",
+      images: [ogImageUrl],
     },
   };
 }
@@ -176,33 +198,60 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
     notFound();
   }
 
-  const { dossier, scan, product, evidence, painClusters, matrix, trackerStats, whiteLabel } =
-    loaded.data;
+  const {
+    isExample,
+    dossier,
+    scan,
+    product,
+    evidence,
+    painClusters,
+    matrix,
+    trackerStats,
+    whiteLabel,
+  } = loaded.data;
   const verdictStyle = scan.verdict ? VERDICT_STYLES[scan.verdict] : VERDICT_STYLES.maybe;
   const timestamp =
     (scan.completedAt ?? dossier.createdAt).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 
   return (
     <div className="min-h-screen">
-      <header className="bg-card/80 border-b backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-bold">
-              {whiteLabel ? "VD" : "PP"}
-            </span>
-            <span>{whiteLabel ? "Validation Dossier" : "Proof of Pain · Validation Dossier"}</span>
-          </div>
+      <header className="bg-card/85 sticky top-0 z-20 border-b backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
+          {whiteLabel ? (
+            <div className="flex min-w-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
+              <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
+                VD
+              </span>
+              <span className="truncate">Validation Dossier</span>
+            </div>
+          ) : (
+            <Link
+              href="/"
+              className="flex min-w-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
+            >
+              <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
+                PP
+              </span>
+              <span>Proof of Pain</span>
+              <span className="text-muted-foreground hidden font-normal sm:inline">
+                · Validation Dossier
+              </span>
+            </Link>
+          )}
 
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button asChild variant="outline" size="sm" className="whitespace-nowrap">
               <a href={`/api/dossiers/${encodeURIComponent(dossier.slug)}/pdf`}>
-                <Download className="size-4" />
-                Download PDF
+                <Download className="size-3.5" />
+                <span className="hidden sm:inline">Download </span>PDF
               </a>
             </Button>
             {!whiteLabel ? (
-              <Button asChild size="sm">
-                <Link href="/app/new">Run Your Own Check</Link>
+              <Button asChild size="sm" className="whitespace-nowrap">
+                <Link href="/app/new">
+                  <span className="sm:hidden">Run Check</span>
+                  <span className="hidden sm:inline">Run Your Own Check</span>
+                </Link>
               </Button>
             ) : null}
           </div>
@@ -213,17 +262,23 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
         {/* Artifact Header */}
         <section className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">Timestamped Proof Artifact</Badge>
-            {!dossier.isPublic ? (
-              <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
-                Private Preview (Owner Only)
-              </Badge>
-            ) : null}
-            <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-              <Eye className="size-3.5" />
-              {dossier.viewsCount} views
-            </span>
-            <span className="text-muted-foreground text-xs">· Verified {timestamp}</span>
+            {isExample ? (
+              <Badge variant="secondary">Offline example</Badge>
+            ) : (
+              <>
+                <Badge variant="secondary">Timestamped Proof Artifact</Badge>
+                {!dossier.isPublic ? (
+                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
+                    Private Preview (Owner Only)
+                  </Badge>
+                ) : null}
+                <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+                  <Eye className="size-3.5" />
+                  {dossier.viewsCount} views
+                </span>
+                <span className="text-muted-foreground text-xs">· Verified {timestamp}</span>
+              </>
+            )}
           </div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{product.name}</h1>
           <p className="text-muted-foreground text-sm">{product.canonicalUrl}</p>
@@ -241,7 +296,11 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
                 )}
                 <span className="text-xl font-bold">Verdict: {verdictStyle.label}</span>
               </div>
-              <p className="text-sm opacity-90">{verdictStyle.summary}</p>
+              <p className="text-sm opacity-90">
+                {isExample
+                  ? "These sample quotes and metrics illustrate the verdict rules, not live or verified buyer demand."
+                  : verdictStyle.summary}
+              </p>
             </div>
 
             <div className="flex items-center gap-6 text-sm">
@@ -254,7 +313,9 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
                 <div className="text-2xl font-bold tabular-nums">{scan.fundedCount}</div>
               </div>
               <div>
-                <div className="text-xs opacity-75">Verified Proofs</div>
+                <div className="text-xs opacity-75">
+                  {isExample ? "Examples" : "Verified Proofs"}
+                </div>
                 <div className="text-2xl font-bold tabular-nums">{evidence.length}</div>
               </div>
             </div>
@@ -269,7 +330,7 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
           <CardHeader>
             <CardTitle className="text-base">Budget-Proof 2x2 Matrix</CardTitle>
             <CardDescription>
-              Separates verifiable Funded Pain (active spend or costly workaround) from Hobby Traps.
+              Separates Funded Pain (active spend or costly workaround) from Hobby Traps.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
@@ -347,7 +408,7 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
                   </div>
                   <p className="text-muted-foreground mt-1.5 text-xs">{cluster.summary}</p>
                   <p className="text-muted-foreground mt-2 text-[11px]">
-                    {cluster.evidenceIdsJson.length} verified proofs
+                    {cluster.evidenceIdsJson.length} {isExample ? "examples" : "verified proofs"}
                   </p>
                 </div>
               ))}
@@ -357,13 +418,16 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
 
         {/* Verified Verbatim Quotes */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">
-              Verified Verbatim Buyer Quotes ({evidence.length})
+              {isExample ? "Illustrative Quotes" : "Verified Verbatim Buyer Quotes"} (
+              {evidence.length})
             </h2>
             <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-              <ShieldCheck className="size-3.5" />
-              Every quote passed normalized substring verification
+              <ShieldCheck className="size-3.5 shrink-0" />
+              {isExample
+                ? "Simulated quotes, not sourced testimonials"
+                : "Every quote passed normalized substring verification"}
             </span>
           </div>
 
@@ -386,18 +450,24 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
                         <Badge variant="secondary">Rank {item.leadRank}</Badge>
                         <Badge variant="outline">Pain {item.painScore}/5</Badge>
                         <Badge variant="outline">{QUADRANT_META[quadrant].label}</Badge>
-                        <Badge variant="outline">{item.source}</Badge>
+                        <Badge variant="outline">
+                          {SOURCE_DISPLAY_LABELS[item.source] ?? item.source.replace(/_/g, " ")}
+                        </Badge>
                         <span className="text-muted-foreground text-xs">{dateStr}</span>
                       </div>
-                      <a
-                        href={item.canonicalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                      >
-                        Verify source
-                        <ExternalLink className="size-3.5" />
-                      </a>
+                      {isExample ? (
+                        <Badge variant="outline">Sample quote</Badge>
+                      ) : (
+                        <a
+                          href={item.canonicalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                        >
+                          Verify source
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
                     </div>
 
                     <blockquote className="border-primary/40 flex gap-2 border-l-2 pl-3 text-sm leading-relaxed">

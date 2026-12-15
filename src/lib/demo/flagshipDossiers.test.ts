@@ -93,6 +93,14 @@ describe("3 Pre-Generated Flagship Public Validation Dossiers", () => {
       const pdfHeader = Buffer.from(pdfBytes.slice(0, 8)).toString("utf8");
       expect(pdfHeader).toBe("%PDF-1.4");
       expect(pdfBytes.byteLength).toBeGreaterThan(1000);
+      expect(data.isExample).toBe(true);
+      const pdf = Buffer.from(pdfBytes).toString("latin1");
+      expect(pdf.match(/OFFLINE EXAMPLE - NOT VERIFIED DEMAND/g)?.length).toBe(
+        pdf.match(/\/Type \/Page /g)?.length
+      );
+      expect(pdf).not.toMatch(
+        /Verified Timestamp|Funded Demand Verified|VERIFIED VERBATIM BUYER QUOTES/
+      );
     });
   }
 });

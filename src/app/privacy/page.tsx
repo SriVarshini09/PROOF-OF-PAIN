@@ -5,9 +5,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy & Subprocessors — Proof of Pain",
+  title: "Privacy Policy & Subprocessors",
   description:
     "How Proof of Pain handles public non-social buyer venues, zero private PII persistence, draft-only outreach, and subprocessors.",
+  openGraph: {
+    title: "Privacy Policy & Subprocessors — Proof of Pain",
+    description:
+      "How Proof of Pain handles public non-social buyer venues, zero private PII persistence, draft-only outreach, and subprocessors.",
+    url: "/privacy",
+  },
+  twitter: {
+    card: "summary",
+    title: "Privacy Policy & Subprocessors — Proof of Pain",
+    description:
+      "Public non-social buyer venues, zero private PII persistence, and draft-only outreach.",
+  },
 };
 
 const SUBPROCESSORS = [
