@@ -31,6 +31,14 @@ import {
 
 type DemoTab = "proof" | "homepage_audit" | "graveyard";
 
+const SOURCE_LABELS: Record<string, string> = {
+  hacker_news: "Hacker News",
+  github: "GitHub",
+  stack_exchange: "Stack Exchange",
+  exa: "Exa Search",
+  fallback: "Public Web",
+};
+
 export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
   const [activeTab, setActiveTab] = useState<DemoTab>("proof");
   const [selectedQuadrant, setSelectedQuadrant] = useState<BudgetProofQuadrant | "all">("all");
@@ -108,13 +116,13 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
       </div>
 
       <div className="border-b" role="tablist" aria-label="Demo scan sections">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-nowrap gap-1 overflow-x-auto overflow-y-hidden">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "proof"}
             onClick={() => setActiveTab("proof")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "proof"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -127,7 +135,7 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             role="tab"
             aria-selected={activeTab === "homepage_audit"}
             onClick={() => setActiveTab("homepage_audit")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "homepage_audit"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -140,7 +148,7 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             role="tab"
             aria-selected={activeTab === "graveyard"}
             onClick={() => setActiveTab("graveyard")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "graveyard"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -232,7 +240,7 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
                     : "bg-secondary text-secondary-foreground"
                 }`}
               >
-                {src}
+                {SOURCE_LABELS[src] ?? src.replace(/_/g, " ")}
               </button>
             ))}
           </div>
@@ -254,7 +262,9 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
                         <Badge variant="secondary">Rank {item.leadRank}</Badge>
                         <Badge variant="outline">Pain {item.painScore}/5</Badge>
                         <Badge variant="outline">{QUADRANT_META[quadrant].label}</Badge>
-                        <Badge variant="outline">{item.source}</Badge>
+                        <Badge variant="outline">
+                          {SOURCE_LABELS[item.source] ?? item.source.replace(/_/g, " ")}
+                        </Badge>
                       </div>
                       <a
                         href={item.canonicalUrl}

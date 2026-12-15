@@ -32,6 +32,14 @@ import type { VerdictCode } from "@/lib/scoring/verdict";
 
 export const dynamic = "force-dynamic";
 
+const SOURCE_DISPLAY_LABELS: Record<string, string> = {
+  hacker_news: "Hacker News",
+  github: "GitHub",
+  stack_exchange: "Stack Exchange",
+  exa: "Exa Search",
+  fallback: "Public Web",
+};
+
 const VERDICT_STYLES: Record<VerdictCode, { label: string; bannerClass: string; summary: string }> =
   {
     go: {
@@ -184,25 +192,43 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
 
   return (
     <div className="min-h-screen">
-      <header className="bg-card/80 border-b backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-bold">
-              {whiteLabel ? "VD" : "PP"}
-            </span>
-            <span>{whiteLabel ? "Validation Dossier" : "Proof of Pain · Validation Dossier"}</span>
-          </div>
+      <header className="bg-card/85 sticky top-0 z-20 border-b backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-4 sm:px-6">
+          {whiteLabel ? (
+            <div className="flex min-w-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
+              <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
+                VD
+              </span>
+              <span className="truncate">Validation Dossier</span>
+            </div>
+          ) : (
+            <Link
+              href="/"
+              className="flex min-w-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
+            >
+              <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
+                PP
+              </span>
+              <span>Proof of Pain</span>
+              <span className="text-muted-foreground hidden font-normal sm:inline">
+                · Validation Dossier
+              </span>
+            </Link>
+          )}
 
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button asChild variant="outline" size="sm" className="whitespace-nowrap">
               <a href={`/api/dossiers/${encodeURIComponent(dossier.slug)}/pdf`}>
-                <Download className="size-4" />
-                Download PDF
+                <Download className="size-3.5" />
+                <span className="hidden sm:inline">Download </span>PDF
               </a>
             </Button>
             {!whiteLabel ? (
-              <Button asChild size="sm">
-                <Link href="/app/new">Run Your Own Check</Link>
+              <Button asChild size="sm" className="whitespace-nowrap">
+                <Link href="/app/new">
+                  <span className="sm:hidden">Run Check</span>
+                  <span className="hidden sm:inline">Run Your Own Check</span>
+                </Link>
               </Button>
             ) : null}
           </div>
@@ -357,12 +383,12 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
 
         {/* Verified Verbatim Quotes */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">
               Verified Verbatim Buyer Quotes ({evidence.length})
             </h2>
             <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-              <ShieldCheck className="size-3.5" />
+              <ShieldCheck className="size-3.5 shrink-0" />
               Every quote passed normalized substring verification
             </span>
           </div>
@@ -386,7 +412,9 @@ export default async function PublicDossierPage({ params }: { params: Promise<{ 
                         <Badge variant="secondary">Rank {item.leadRank}</Badge>
                         <Badge variant="outline">Pain {item.painScore}/5</Badge>
                         <Badge variant="outline">{QUADRANT_META[quadrant].label}</Badge>
-                        <Badge variant="outline">{item.source}</Badge>
+                        <Badge variant="outline">
+                          {SOURCE_DISPLAY_LABELS[item.source] ?? item.source.replace(/_/g, " ")}
+                        </Badge>
                         <span className="text-muted-foreground text-xs">{dateStr}</span>
                       </div>
                       <a

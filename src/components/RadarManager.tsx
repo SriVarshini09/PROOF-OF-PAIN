@@ -10,10 +10,12 @@ import {
   Lock,
   Mail,
   Play,
+  PlayCircle,
   Plus,
   Radar,
   Trash2,
 } from "lucide-react";
+import { NextStepBar } from "@/components/NextStepBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -352,8 +354,17 @@ export function RadarManager() {
       ) : null}
 
       {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
-          {error}
+        <div
+          role="status"
+          className={
+            error.includes("HTTP 500")
+              ? "rounded-lg border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-sky-950"
+              : "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
+          }
+        >
+          {error.includes("HTTP 500")
+            ? "Radar schedule storage is offline in preview mode. Use Email Preview or Slack Preview above to inspect a live sample digest."
+            : error}
         </div>
       ) : null}
 
@@ -408,12 +419,23 @@ export function RadarManager() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {data && data.products.length === 0 ? (
+          {!data || data.products.length === 0 ? (
             <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4 text-xs">
-              <span>Run your first product demand check before creating a Radar schedule.</span>
-              <Button asChild size="sm" variant="outline">
-                <Link href="/app/new">Run a Scan</Link>
-              </Button>
+              <span>
+                Run your first product demand check before attaching a weekly or daily Radar
+                schedule.
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button asChild size="sm">
+                  <Link href="/app/new">Start a Demand Scan</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/demo">
+                    <PlayCircle className="size-3.5" />
+                    Explore Demo
+                  </Link>
+                </Button>
+              </div>
             </div>
           ) : (
             <form onSubmit={(e) => void handleCreate(e)} className="grid gap-4 md:grid-cols-2">
@@ -502,8 +524,25 @@ export function RadarManager() {
 
         {!data || data.schedules.length === 0 ? (
           <Card>
-            <CardContent className="text-muted-foreground py-8 text-center text-xs">
-              No Radar schedules configured yet.
+            <CardContent className="mx-auto max-w-md space-y-3 py-10 text-center">
+              <div className="bg-secondary mx-auto flex size-10 items-center justify-center rounded-full">
+                <Radar className="text-muted-foreground size-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold">No Radar schedules configured yet</h3>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Once you scan a product, attach a Weekly or Daily Radar digest to receive fresh
+                  high-budget buyer threads and Competitor Graveyard alerts automatically.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild size="sm">
+                  <Link href="/app/new">Start Your First Scan</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/demo">Explore Demo</Link>
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ) : (
@@ -576,6 +615,13 @@ export function RadarManager() {
           </div>
         )}
       </section>
+
+      <NextStepBar
+        title="Keep outreach moving in Conversation Tracker"
+        description="Log replies, follow up on 4-day nudges, or run a fresh demand scan for another product."
+        primaryAction={{ label: "Open Conversation Tracker", href: "/app/tracker" }}
+        secondaryAction={{ label: "Back to Dashboard", href: "/app" }}
+      />
     </div>
   );
 }

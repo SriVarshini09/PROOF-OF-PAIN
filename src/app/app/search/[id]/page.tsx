@@ -22,6 +22,7 @@ import {
   isGraveyardOrSwitchingItem,
 } from "@/components/CompetitorGraveyardTab";
 import { HomepageAuditTab } from "@/components/HomepageAuditTab";
+import { NextStepBar } from "@/components/NextStepBar";
 import { OutreachDraftPanel } from "@/components/OutreachDraftPanel";
 import { PainClustersSummary } from "@/components/PainClustersSummary";
 import { ShareDossierPanel } from "@/components/ShareDossierPanel";
@@ -82,8 +83,15 @@ function formatRelativeDays(isoDate: string): string {
   return `${days}d ago`;
 }
 
-export default function ScanResultsPage({ params }: { params: Promise<{ id: string }> }) {
+export default function ScanResultsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const { id: scanId } = use(params);
+  const { tab: initialTabParam } = use(searchParams);
   const {
     scan,
     product,
@@ -105,7 +113,11 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
     setDossier,
   } = useScanStream(scanId);
 
-  const [activeTab, setActiveTab] = useState<SearchTab>("proof");
+  const [activeTab, setActiveTab] = useState<SearchTab>(
+    initialTabParam === "homepage_audit" || initialTabParam === "graveyard"
+      ? initialTabParam
+      : "proof"
+  );
   const [selectedQuadrant, setSelectedQuadrant] = useState<BudgetProofQuadrant | "all">("all");
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<string>("all");
@@ -287,13 +299,13 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
 
       {/* Tab Navigation */}
       <div className="border-b" role="tablist" aria-label="Scan result sections">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-nowrap gap-1 overflow-x-auto overflow-y-hidden">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "proof"}
             onClick={() => setActiveTab("proof")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "proof"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -306,7 +318,7 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
             role="tab"
             aria-selected={activeTab === "homepage_audit"}
             onClick={() => setActiveTab("homepage_audit")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "homepage_audit"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -320,7 +332,7 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
             role="tab"
             aria-selected={activeTab === "graveyard"}
             onClick={() => setActiveTab("graveyard")}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            className={`shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition sm:px-4 sm:text-sm ${
               activeTab === "graveyard"
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground border-transparent"
@@ -674,6 +686,13 @@ export default function ScanResultsPage({ params }: { params: Promise<{ id: stri
           </section>
         </div>
       )}
+
+      <NextStepBar
+        title="Track your top buyer replies & automate weekly alerts"
+        description="Save helpful public replies in Conversation Tracker for 4-day follow-up nudges, or turn on Weekly Pain Radar."
+        primaryAction={{ label: "Open Conversation Tracker", href: "/app/tracker" }}
+        secondaryAction={{ label: "Configure Weekly Radar", href: "/app/radar" }}
+      />
     </div>
   );
 }

@@ -14,23 +14,34 @@ export const metadata: Metadata = {
 export default function PricingPage() {
   return (
     <div className="min-h-screen">
-      <header className="bg-card/80 sticky top-0 z-20 border-b backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-bold">
+      <header className="bg-card/85 sticky top-0 z-20 border-b backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
+          >
+            <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
               PP
             </span>
             <span>Proof of Pain</span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/demo">Interactive Demo</Link>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button asChild variant="ghost" size="sm" className="whitespace-nowrap">
+              <Link href="/demo">
+                <span className="sm:hidden">Demo</span>
+                <span className="hidden sm:inline">Interactive Demo</span>
+              </Link>
             </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/app/history">History</Link>
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="hidden whitespace-nowrap sm:inline-flex"
+            >
+              <Link href="/app">Dashboard</Link>
             </Button>
-            <Button asChild size="sm">
+            <Button asChild size="sm" className="whitespace-nowrap">
               <Link href="/app/new">New Scan</Link>
             </Button>
           </div>

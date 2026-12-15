@@ -88,10 +88,15 @@ export function PricingGrid() {
               }`}
             >
               <CardHeader className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-lg">{plan.name}</CardTitle>
+                <div className="flex items-start justify-between gap-2">
+                  <CardTitle className="text-lg leading-snug">{plan.name}</CardTitle>
                   {plan.badge ? (
-                    <Badge variant={isPopular ? "default" : "secondary"}>{plan.badge}</Badge>
+                    <Badge
+                      variant={isPopular ? "default" : "secondary"}
+                      className="shrink-0 whitespace-nowrap"
+                    >
+                      {plan.badge}
+                    </Badge>
                   ) : null}
                 </div>
 

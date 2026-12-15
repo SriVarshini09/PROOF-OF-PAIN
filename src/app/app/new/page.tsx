@@ -1,8 +1,18 @@
 "use client";
 
 import { Suspense, useCallback, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Loader2, Plus, Trash2, Globe, FileText, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Loader2,
+  Plus,
+  Trash2,
+  Globe,
+  FileText,
+  Sparkles,
+  PlayCircle,
+} from "lucide-react";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -138,13 +148,58 @@ function NewScanForm() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
-        <Badge variant="secondary">Step 1 of 3 · Ingest &amp; ICP Extraction</Badge>
-        <h1 className="text-3xl font-bold tracking-tight">Verify commercial demand</h1>
-        <p className="text-muted-foreground text-sm">
-          Paste your product URL or describe what you are building. We will infer your ICP and
-          generate editable buyer problem statements before scanning public venues.
-        </p>
+      {/* Crisp 3-Step Onboarding Strip */}
+      <ol aria-label="Demand scan onboarding steps" className="grid gap-2.5 sm:grid-cols-3">
+        <li className="border-primary/40 bg-primary/[0.03] flex items-start gap-2.5 rounded-xl border p-3">
+          <span className="bg-primary text-primary-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+            1
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold">1. Paste URL</div>
+            <p className="text-muted-foreground text-[11px] leading-snug">
+              Homepage URL or plain description
+            </p>
+          </div>
+        </li>
+        <li className="bg-card flex items-start gap-2.5 rounded-xl border p-3">
+          <span className="bg-secondary text-muted-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+            2
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold">2. Review ICP &amp; Problems</div>
+            <p className="text-muted-foreground text-[11px] leading-snug">
+              Edit 5 buyer problem statements
+            </p>
+          </div>
+        </li>
+        <li className="bg-card flex items-start gap-2.5 rounded-xl border p-3">
+          <span className="bg-secondary text-muted-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+            3
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold">3. Get Verdict + Outreach Drafts</div>
+            <p className="text-muted-foreground text-[11px] leading-snug">
+              Go/Maybe/Rethink + verbatim quotes
+            </p>
+          </div>
+        </li>
+      </ol>
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-2">
+          <Badge variant="secondary">Step 1 of 3 · Ingest &amp; ICP Extraction</Badge>
+          <h1 className="text-3xl font-bold tracking-tight">Verify commercial demand</h1>
+          <p className="text-muted-foreground text-sm">
+            Paste your product URL or describe what you are building. We will infer your ICP and
+            generate editable buyer problem statements before scanning public venues.
+          </p>
+        </div>
+        <Button asChild variant="ghost" size="sm" className="shrink-0">
+          <Link href="/demo">
+            <PlayCircle className="size-3.5" />
+            See sample scan first
+          </Link>
+        </Button>
       </div>
 
       {fromWhatWorked ? (
@@ -222,8 +277,8 @@ function NewScanForm() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4">
-            <div>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
               <CardTitle className="text-base">
                 Optional Competitors &amp; GitHub Repos (up to 5)
               </CardTitle>
@@ -236,6 +291,7 @@ function NewScanForm() {
               type="button"
               variant="outline"
               size="sm"
+              className="w-fit shrink-0"
               onClick={addCompetitor}
               disabled={competitors.length >= 5}
             >

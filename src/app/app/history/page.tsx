@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Clock, CreditCard, Loader2, Plus, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  CreditCard,
+  Loader2,
+  PlayCircle,
+  Plus,
+  ShieldCheck,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -84,18 +92,10 @@ export default function WorkspaceHistoryPage() {
     );
   }
 
-  if (error) {
-    return (
-      <div className="mx-auto max-w-xl rounded-xl border border-red-300 bg-red-50 p-6 text-sm text-red-900">
-        <p className="font-semibold">Unable to load history</p>
-        <p className="mt-1">{error}</p>
-      </div>
-    );
-  }
-
   const workspace = data?.workspace ?? null;
   const user = data?.user ?? null;
   const scansList = data?.scans ?? [];
+  const isOfflinePreview = Boolean(error && error.includes("HTTP 500"));
 
   return (
     <div className="space-y-6">
@@ -123,6 +123,21 @@ export default function WorkspaceHistoryPage() {
           </Button>
         </div>
       </div>
+
+      {error ? (
+        <div
+          role="status"
+          className={
+            isOfflinePreview
+              ? "rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-sky-950"
+              : "rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+          }
+        >
+          {isOfflinePreview
+            ? "Workspace history is currently offline in preview mode. Start a new scan or explore the interactive demo below."
+            : error}
+        </div>
+      ) : null}
 
       {/* Plan & Credits Summary */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -183,17 +198,29 @@ export default function WorkspaceHistoryPage() {
         </CardHeader>
         <CardContent>
           {scansList.length === 0 ? (
-            <div className="space-y-3 py-8 text-center">
-              <p className="text-muted-foreground text-sm">
-                No scans yet in this workspace. Run your first demand check or explore the offline
-                demo.
-              </p>
-              <div className="flex justify-center gap-2">
+            <div className="mx-auto max-w-md space-y-4 py-10 text-center">
+              <div className="bg-secondary mx-auto flex size-11 items-center justify-center rounded-full">
+                <Clock className="text-muted-foreground size-5" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold">No demand scans yet</h2>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Paste your product URL to get a deterministic Go / Maybe / Rethink verdict,
+                  Budget-Proof 2x2 Matrix, and verbatim buyer quotes in under 30 seconds.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
                 <Button asChild size="sm">
-                  <Link href="/app/new">Start a Demand Scan</Link>
+                  <Link href="/app/new">
+                    <Plus className="size-3.5" />
+                    Start Your First Scan
+                  </Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
-                  <Link href="/demo">Explore Demo</Link>
+                  <Link href="/demo">
+                    <PlayCircle className="size-3.5" />
+                    Explore Interactive Demo
+                  </Link>
                 </Button>
               </div>
             </div>
