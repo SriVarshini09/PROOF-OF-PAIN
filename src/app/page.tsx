@@ -67,37 +67,42 @@ export default function HomePage() {
   return (
     <div className="min-h-screen">
       {/* Top Marketing Navigation */}
-      <header className="bg-card/80 sticky top-0 z-20 border-b backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-bold">
+      <header className="bg-card/85 sticky top-0 z-20 border-b backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
+          >
+            <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">
               PP
             </span>
             <span>Proof of Pain</span>
           </Link>
 
-          <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main navigation">
+          <nav className="flex shrink-0 items-center gap-3 sm:gap-4" aria-label="Main navigation">
             <Link
               href="/demo"
-              className="text-muted-foreground hover:text-foreground text-xs font-medium transition"
+              className="text-muted-foreground hover:text-foreground text-xs font-medium whitespace-nowrap transition"
             >
-              Interactive Demo
+              <span className="sm:hidden">Demo</span>
+              <span className="hidden sm:inline">Interactive Demo</span>
             </Link>
             <Link
               href="/pricing"
-              className="text-muted-foreground hover:text-foreground text-xs font-medium transition"
+              className="text-muted-foreground hover:text-foreground text-xs font-medium whitespace-nowrap transition"
             >
               Pricing
             </Link>
             <Link
               href="/auth/login"
-              className="text-muted-foreground hover:text-foreground hidden text-xs font-medium transition sm:inline"
+              className="text-muted-foreground hover:text-foreground hidden text-xs font-medium whitespace-nowrap transition sm:inline"
             >
               Sign In
             </Link>
-            <Button asChild size="sm">
+            <Button asChild size="sm" className="whitespace-nowrap">
               <Link href="/app/new">
-                Run Free Check
+                <span className="sm:hidden">Free Check</span>
+                <span className="hidden sm:inline">Run Free Check</span>
                 <ArrowRight className="size-3.5" />
               </Link>
             </Button>
@@ -119,28 +124,28 @@ export default function HomePage() {
               scores commercial budget proof, audits your homepage copy, and outputs a deterministic{" "}
               <strong className="text-foreground">Go / Maybe / Rethink</strong> verdict.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button asChild size="lg">
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+              <Button asChild size="lg" className="w-full sm:w-auto">
                 <Link href="/app/new">
                   Run 1 Free Demand Check
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              <Button asChild variant="outline" size="lg">
+              <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
                 <Link href="/demo">
                   <PlayCircle className="size-4" />
                   Explore Interactive Demo
                 </Link>
               </Button>
             </div>
-            <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
               <span className="inline-flex items-center gap-1">
-                <ShieldCheck className="size-3.5" />
+                <ShieldCheck className="size-3.5 shrink-0" />
                 No Reddit / X / LinkedIn scraping
               </span>
-              <span>·</span>
+              <span className="hidden sm:inline">·</span>
               <span>Zero private PII persisted</span>
-              <span>·</span>
+              <span className="hidden sm:inline">·</span>
               <span>No sign-up needed for your first check</span>
             </div>
           </div>
