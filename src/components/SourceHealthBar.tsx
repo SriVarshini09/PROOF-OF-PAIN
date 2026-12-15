@@ -5,6 +5,7 @@ import type { SourceHealthEntry } from "@/db/schema";
 import { Badge } from "@/components/ui/badge";
 
 interface SourceHealthBarProps {
+  isExample?: boolean;
   sourceHealth: Record<string, SourceHealthEntry>;
   isRunning: boolean;
 }
@@ -19,7 +20,11 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const EXPECTED_SOURCES = ["exa", "hacker_news", "github", "stack_exchange"] as const;
 
-export function SourceHealthBar({ sourceHealth, isRunning }: SourceHealthBarProps) {
+export function SourceHealthBar({
+  sourceHealth,
+  isRunning,
+  isExample = false,
+}: SourceHealthBarProps) {
   const keys = Array.from(new Set([...EXPECTED_SOURCES, ...Object.keys(sourceHealth)]));
 
   return (
@@ -27,7 +32,7 @@ export function SourceHealthBar({ sourceHealth, isRunning }: SourceHealthBarProp
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-medium">
           <Activity className="size-4 shrink-0" />
-          <span>Public Non-Social Source Health</span>
+          <span>{isExample ? "Simulated Source Health" : "Public Non-Social Source Health"}</span>
         </div>
         {isRunning ? (
           <Badge variant="secondary">Scanning live…</Badge>

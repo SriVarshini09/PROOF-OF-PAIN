@@ -374,7 +374,7 @@ export default function CommandDashboardPage() {
               <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
                 <Link href="/demo">
                   <PlayCircle className="size-4" />
-                  Explore Live Demo
+                  Explore Sample Scan
                 </Link>
               </Button>
             </div>

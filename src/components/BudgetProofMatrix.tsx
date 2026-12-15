@@ -8,6 +8,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface BudgetProofMatrixProps {
+  isExample?: boolean;
   matrix: BudgetProofMatrixSummary;
   selectedQuadrant: BudgetProofQuadrant | "all";
   onSelectQuadrant: (quadrant: BudgetProofQuadrant | "all") => void;
@@ -28,6 +29,7 @@ const QUADRANT_STYLES: Record<BudgetProofQuadrant, string> = {
 };
 
 export function BudgetProofMatrix({
+  isExample = false,
   matrix,
   selectedQuadrant,
   onSelectQuadrant,
@@ -51,7 +53,9 @@ export function BudgetProofMatrix({
             Clear quadrant filter ({matrix.total} total)
           </button>
         ) : (
-          <span className="text-muted-foreground text-xs">{matrix.total} verified items</span>
+          <span className="text-muted-foreground text-xs">
+            {matrix.total} {isExample ? "sample" : "verified"} items
+          </span>
         )}
       </div>
 

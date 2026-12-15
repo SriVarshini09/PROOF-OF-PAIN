@@ -202,9 +202,14 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             </div>
           </div>
 
-          <SourceHealthBar sourceHealth={fixture.scan.sourceHealthJson} isRunning={false} />
+          <SourceHealthBar
+            isExample
+            sourceHealth={fixture.scan.sourceHealthJson}
+            isRunning={false}
+          />
 
           <BudgetProofMatrix
+            isExample
             matrix={fixture.matrix}
             selectedQuadrant={selectedQuadrant}
             onSelectQuadrant={setSelectedQuadrant}
