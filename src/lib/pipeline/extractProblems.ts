@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { InferredIcp } from "@/db/schema";
 import { getEnv } from "@/lib/env";
 
-export const SONNET_MODEL_ID = "claude-sonnet-4-20250514";
+export const SONNET_MODEL_ID = "claude-sonnet-4-6";
 
 export const extractedProblemSchema = z.object({
   statement: z.string().min(10).max(280),

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { conversations, getDb, products, workspaces, type Database, type Workspace } from "@/db";
 import { getAuthenticatedUser, type AuthenticatedUser } from "./supabase";
@@ -18,6 +18,26 @@ export interface ClaimWorkspaceResult {
   mergedWorkspaceId: string | null;
   movedProductsCount: number;
   movedConversationsCount: number;
+}
+
+export async function claimWorkspace(
+  db: Database,
+  params: Parameters<typeof claimAnonymousWorkspace>[1]
+) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${params.userId}, 0))`);
+    if (params.visitorTokenHash) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${params.visitorTokenHash}, 1))`
+      );
+    }
+    await tx
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(eq(workspaces.ownerUserId, params.userId))
+      .for("update");
+    return claimAnonymousWorkspace(tx, params);
+  });
 }
 
 /**
@@ -53,12 +73,13 @@ export async function claimAnonymousWorkspace(
   if (!existingUserWorkspace && anonWorkspace) {
     const [claimed] = await db
       .update(workspaces)
-      .set({ ownerUserId: userId })
-      .where(eq(workspaces.id, anonWorkspace.id))
+      .set({ ownerUserId: userId, visitorTokenHash: hashVisitorToken(crypto.randomUUID()) })
+      .where(and(eq(workspaces.id, anonWorkspace.id), isNull(workspaces.ownerUserId)))
       .returning();
 
+    if (!claimed) throw new Error("Workspace claim conflict");
     return {
-      workspace: claimed ?? { ...anonWorkspace, ownerUserId: userId },
+      workspace: claimed,
       migrated: true,
       mergedWorkspaceId: null,
       movedProductsCount: 0,
@@ -139,8 +160,7 @@ export async function claimAnonymousWorkspace(
   }
 
   // Case D: Neither exists -> create a fresh workspace owned by userId
-  const fallbackHash =
-    visitorTokenHash ?? hashVisitorToken(`user:${userId}:${crypto.randomUUID()}`);
+  const fallbackHash = hashVisitorToken(crypto.randomUUID());
   const [created] = await db
     .insert(workspaces)
     .values({
@@ -198,7 +218,7 @@ export async function resolveActiveWorkspace(
     }
 
     // Auto-claim anonymous workspace if user is signed in
-    const claimed = await claimAnonymousWorkspace(db, {
+    const claimed = await claimWorkspace(db, {
       userId: user.id,
       visitorTokenHash,
     });
@@ -215,7 +235,7 @@ export async function resolveActiveWorkspace(
     const [anonWorkspace] = await db
       .select()
       .from(workspaces)
-      .where(eq(workspaces.visitorTokenHash, visitorTokenHash))
+      .where(and(eq(workspaces.visitorTokenHash, visitorTokenHash), isNull(workspaces.ownerUserId)))
       .limit(1);
 
     return {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -96,7 +96,12 @@ async function resolveViewerWorkspaceId(): Promise<string | null> {
       const [ws] = await db
         .select({ id: workspaces.id })
         .from(workspaces)
-        .where(eq(workspaces.visitorTokenHash, hashVisitorToken(visitorToken)))
+        .where(
+          and(
+            eq(workspaces.visitorTokenHash, hashVisitorToken(visitorToken)),
+            isNull(workspaces.ownerUserId)
+          )
+        )
         .limit(1);
       if (ws) return ws.id;
     }

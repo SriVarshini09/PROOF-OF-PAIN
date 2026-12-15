@@ -24,6 +24,9 @@ function buildFullValidEnv(): Record<string, string> {
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAA_public_site_key",
     TURNSTILE_SECRET_KEY: "0x4AAAAAAA_turnstile_secret_key",
     POLAR_ACCESS_TOKEN: "polar_oat_secret_token_999",
+    POLAR_PRODUCT_STARTER: "starter-fixture",
+    POLAR_PRODUCT_PRO: "pro-fixture",
+    POLAR_PRODUCT_AGENCY: "agency-fixture",
     POLAR_WEBHOOK_SECRET: "whsec_polar_secret_888",
     RESEND_API_KEY: "re_resend_secret_555",
     RESEND_FROM_EMAIL: "hello@proofofpain.app",
@@ -45,6 +48,15 @@ describe("scripts/preflight", () => {
     expect(optionalWarns.map((c) => c.name)).toContain("RESEND_API_KEY");
 
     expect(billingSummary.status).toBe("warn");
+  });
+
+  it("fails an incomplete checkout catalog", () => {
+    const { billingSummary } = evaluateEnvChecks({
+      POLAR_ACCESS_TOKEN: "fixture",
+      POLAR_WEBHOOK_SECRET: "fixture",
+    });
+    expect(billingSummary.status).toBe("fail");
+    expect(billingSummary.message).toContain("POLAR_PRODUCT_PRO");
   });
 
   it("never prints secret values in redacted display or formatted output", async () => {

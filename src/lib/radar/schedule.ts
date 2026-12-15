@@ -81,7 +81,7 @@ export function validateSlackWebhookUrl(rawUrl: string): SlackWebhookValidationR
     return { valid: false, reason: "Private or loopback hosts are blocked" };
   }
 
-  if (!ALLOWED_SLACK_WEBHOOK_HOSTS.has(hostname)) {
+  if (!ALLOWED_SLACK_WEBHOOK_HOSTS.has(hostname) || parsed.port || parsed.search) {
     return {
       valid: false,
       reason: "Slack webhook URL must point to hooks.slack.com or hooks.slack-gov.com",
@@ -97,4 +97,18 @@ export function validateSlackWebhookUrl(rawUrl: string): SlackWebhookValidationR
 
   parsed.hash = "";
   return { valid: true, normalizedUrl: parsed.toString() };
+}
+
+export function publicRadarSchedule<T extends { slackWebhookUrl: string | null }>(schedule: T) {
+  return { ...schedule, slackWebhookUrl: schedule.slackWebhookUrl ? "configured" : null };
+}
+
+export function radarChannelError(
+  emailEnabled: boolean,
+  slackWebhookUrl: string | null,
+  ownerUserId: string | null
+) {
+  if (!emailEnabled && !slackWebhookUrl) return "Enable email or add a Slack webhook.";
+  if (emailEnabled && !ownerUserId) return "Sign in to receive Radar emails.";
+  return null;
 }

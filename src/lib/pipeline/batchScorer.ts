@@ -297,6 +297,12 @@ export async function runProgressiveBatchScoring(
       ? await options.scorer(batch, context, batchIndex)
       : await scoreSingleBatchWithHaiku(batch, context, options);
     const result = verifyAndRankBatch(batch, scored, batchIndex, now, context.calibrationModel);
+    const knownProblems = new Set(context.problemStatements.map((problem) => problem.id));
+    for (const item of result.verified) {
+      if (item.problemStatementId && !knownProblems.has(item.problemStatementId)) {
+        item.problemStatementId = null;
+      }
+    }
     if (options.onBatchVerified) {
       await options.onBatchVerified(result.verified, result.stats);
     }
@@ -318,10 +324,9 @@ export async function runProgressiveBatchScoring(
     );
 
     for (const res of remainingResults) {
-      if (res.status === "fulfilled") {
-        allVerified.push(...res.value.verified);
-        allStats.push(res.value.stats);
-      }
+      if (res.status === "rejected") throw res.reason;
+      allVerified.push(...res.value.verified);
+      allStats.push(res.value.stats);
     }
   }
 

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { competitors, getDb, problemStatements, products, scans } from "@/db";
 import { attachVisitorCookie, ensureActiveWorkspace } from "@/lib/auth";
-import { checkCanRunNewScan } from "@/lib/billing";
+import { checkCanRunNewScan, getPlanEntitlements } from "@/lib/billing";
 import { BlockedDomainError, assertAllowedSourceUrl } from "@/lib/compliance/domainGuard";
 import { SsrfBlockedError, readUrlSafely, validateSafeUrlSyntax } from "@/lib/compliance/urlReader";
 import { canonicalizeUrl } from "@/lib/connectors/types";
@@ -186,6 +186,13 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
+  if ((competitorInputs?.length ?? 0) > getPlanEntitlements(workspaceRow.planTier).maxCompetitors) {
+    return NextResponse.json(
+      { error: "Too many competitors for this plan.", requiresUpgrade: true },
+      { status: 402 }
+    );
+  }
+
   if (url && forceFresh) {
     await invalidateScanCache(canonicalProductUrl, { workspaceId: workspaceRow.id });
   }
@@ -200,65 +207,70 @@ export async function POST(request: NextRequest) {
   });
 
   // 7. Persist product, competitors, scan, and problem statements
-  const [productRow] = await db
-    .insert(products)
-    .values({
-      workspaceId: workspaceRow.id,
-      canonicalUrl: canonicalProductUrl,
-      name: extraction.output.productName,
-      rawHomepageMd: homepageMarkdown ?? description ?? null,
-      inferredIcpJson: {
-        ...extraction.output.icp,
-        outreachTone: "helpful_direct",
-      },
-    })
-    .returning();
+  const { productRow, savedCompetitors, scanRow, savedProblems } = await db.transaction(
+    async (tx) => {
+      const [productRow] = await tx
+        .insert(products)
+        .values({
+          workspaceId: workspaceRow.id,
+          canonicalUrl: canonicalProductUrl,
+          name: extraction.output.productName,
+          rawHomepageMd: homepageMarkdown ?? description ?? null,
+          inferredIcpJson: {
+            ...extraction.output.icp,
+            outreachTone: "helpful_direct",
+          },
+        })
+        .returning();
 
-  let savedCompetitors: Array<typeof competitors.$inferSelect> = [];
-  if (competitorInputs && competitorInputs.length > 0) {
-    savedCompetitors = await db
-      .insert(competitors)
-      .values(
-        competitorInputs.map((c) => ({
+      let savedCompetitors: Array<typeof competitors.$inferSelect> = [];
+      if (competitorInputs && competitorInputs.length > 0) {
+        savedCompetitors = await tx
+          .insert(competitors)
+          .values(
+            competitorInputs.map((c) => ({
+              productId: productRow!.id,
+              name: c.name,
+              url: c.url ? canonicalizeUrl(c.url) : null,
+              githubRepo: c.githubRepo ?? null,
+              trackGraveyard: c.trackGraveyard ?? true,
+            }))
+          )
+          .returning();
+      }
+
+      const cacheKey = isCacheableCanonicalUrl(canonicalProductUrl)
+        ? computeScanCacheKey(canonicalProductUrl)
+        : null;
+
+      const [scanRow] = await tx
+        .insert(scans)
+        .values({
           productId: productRow!.id,
-          name: c.name,
-          url: c.url ? canonicalizeUrl(c.url) : null,
-          githubRepo: c.githubRepo ?? null,
-          trackGraveyard: c.trackGraveyard ?? true,
-        }))
-      )
-      .returning();
-  }
+          status: "draft",
+          sourceHealthJson: {},
+          isPartial: false,
+          strongCount: 0,
+          fundedCount: 0,
+          costCents: 0,
+          cacheKey,
+        })
+        .returning();
 
-  const cacheKey = isCacheableCanonicalUrl(canonicalProductUrl)
-    ? computeScanCacheKey(canonicalProductUrl)
-    : null;
+      const savedProblems = await tx
+        .insert(problemStatements)
+        .values(
+          extraction.output.problems.map((problem) => ({
+            scanId: scanRow!.id,
+            statement: problem.statement,
+            searchPhrasesJson: problem.searchPhrases,
+          }))
+        )
+        .returning();
 
-  const [scanRow] = await db
-    .insert(scans)
-    .values({
-      productId: productRow!.id,
-      status: "draft",
-      sourceHealthJson: {},
-      isPartial: false,
-      strongCount: 0,
-      fundedCount: 0,
-      costCents: 0,
-      cacheKey,
-    })
-    .returning();
-
-  const savedProblems = await db
-    .insert(problemStatements)
-    .values(
-      extraction.output.problems.map((problem) => ({
-        scanId: scanRow!.id,
-        statement: problem.statement,
-        searchPhrasesJson: problem.searchPhrases,
-      }))
-    )
-    .returning();
-
+      return { productRow, savedCompetitors, scanRow, savedProblems };
+    }
+  );
   const response = NextResponse.json(
     {
       scanId: scanRow!.id,

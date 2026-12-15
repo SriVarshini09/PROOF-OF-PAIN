@@ -1,14 +1,15 @@
 import crypto from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import type { Redis } from "@upstash/redis";
-import { workspaces, type Database, type Workspace } from "@/db";
+import { z } from "zod";
+import { billingEvents, workspaces, type Database, type Workspace } from "@/db";
 import { getEnv } from "@/lib/env";
 import { getPlanDefinition, type PlanTier } from "./plans";
 
 export type BillingProvider = "polar" | "paddle";
+type PaidTier = Exclude<PlanTier, "free">;
 
 export interface CheckoutSessionInput {
-  planTier: Exclude<PlanTier, "free">;
+  planTier: PaidTier;
   workspaceId: string;
   userEmail?: string | null;
   successUrl: string;
@@ -25,124 +26,71 @@ export interface CheckoutSessionResult {
 
 export function detectBillingProvider(): BillingProvider {
   const env = getEnv();
-  if (env.POLAR_ACCESS_TOKEN) return "polar";
-  if (env.PADDLE_API_KEY) return "paddle";
-  return "polar";
+  return !env.POLAR_ACCESS_TOKEN && env.PADDLE_API_KEY ? "paddle" : "polar";
 }
 
-/**
- * Creates a Merchant-of-Record checkout session via Polar.sh or Paddle.
- * Falls back cleanly to a compile-safe stub when billing keys are not configured.
- */
+function catalogId(provider: BillingProvider, tier: PaidTier) {
+  const prefix = provider === "polar" ? "POLAR_PRODUCT" : "PADDLE_PRICE";
+  const key = `${prefix}_${tier.toUpperCase()}`;
+  const id = process.env[key]?.trim();
+  if (!id) throw new Error(`Missing ${key}`);
+  return id;
+}
+
 export async function createCheckoutSession(
   input: CheckoutSessionInput
 ): Promise<CheckoutSessionResult> {
   const env = getEnv();
-  const plan = getPlanDefinition(input.planTier);
-
-  if (env.POLAR_ACCESS_TOKEN) {
-    const response = await fetch("https://api.polar.sh/v1/checkouts/custom/", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.POLAR_ACCESS_TOKEN}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        product_price_id:
-          process.env[`POLAR_PRICE_${input.planTier.toUpperCase()}`] ?? input.planTier,
-        success_url: input.successUrl,
-        customer_email: input.userEmail ?? undefined,
-        metadata: {
-          workspace_id: input.workspaceId,
-          plan_tier: input.planTier,
-          credits_granted: plan.creditsGranted,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text().catch(() => "");
-      throw new Error(
-        `Polar checkout creation failed (HTTP ${response.status}): ${errText.slice(0, 200)}`
-      );
-    }
-
-    const data = (await response.json()) as { id?: string; url?: string };
+  const provider = detectBillingProvider();
+  const polar = provider === "polar";
+  const token = polar ? env.POLAR_ACCESS_TOKEN : env.PADDLE_API_KEY;
+  const secret = polar ? env.POLAR_WEBHOOK_SECRET : env.PADDLE_WEBHOOK_SECRET;
+  if (!token && process.env.NODE_ENV !== "production") {
     return {
-      provider: "polar",
-      mode: "live",
-      sessionId: data.id ?? crypto.randomUUID(),
-      checkoutUrl: data.url ?? input.successUrl,
+      provider,
+      mode: "stub",
+      sessionId: `stub_${crypto.randomUUID()}`,
+      checkoutUrl: "/pricing?checkout=stub",
+      message: "Checkout preview only. Billing is not configured.",
     };
   }
-
-  if (env.PADDLE_API_KEY) {
-    const response = await fetch("https://api.paddle.com/transactions", {
+  if (!token || !secret) throw new Error("Billing not configured");
+  const id = catalogId(provider, input.planTier);
+  const metadata = { workspace_id: input.workspaceId, plan_tier: input.planTier };
+  const response = await fetch(
+    polar ? "https://api.polar.sh/v1/checkouts/" : "https://api.paddle.com/transactions",
+    {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.PADDLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        items: [
-          {
-            price_id: process.env[`PADDLE_PRICE_${input.planTier.toUpperCase()}`] ?? input.planTier,
-            quantity: 1,
-          },
-        ],
-        custom_data: {
-          workspace_id: input.workspaceId,
-          plan_tier: input.planTier,
-          credits_granted: plan.creditsGranted,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text().catch(() => "");
-      throw new Error(
-        `Paddle checkout creation failed (HTTP ${response.status}): ${errText.slice(0, 200)}`
-      );
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify(
+        polar
+          ? {
+              products: [id],
+              success_url: input.successUrl,
+              return_url: input.cancelUrl,
+              customer_email: input.userEmail ?? undefined,
+              metadata,
+            }
+          : { items: [{ price_id: id, quantity: 1 }], custom_data: metadata }
+      ),
     }
-
-    const data = (await response.json()) as {
-      data?: { id?: string; checkout?: { url?: string } };
-    };
-    return {
-      provider: "paddle",
-      mode: "live",
-      sessionId: data.data?.id ?? crypto.randomUUID(),
-      checkoutUrl: data.data?.checkout?.url ?? input.successUrl,
-    };
+  );
+  if (!response.ok) throw new Error(`Checkout failed (${response.status})`);
+  const body = await response.json();
+  const session = polar ? body : body.data;
+  const url = polar ? session?.url : session?.checkout?.url;
+  if (
+    !session?.id ||
+    typeof session.id !== "string" ||
+    typeof url !== "string" ||
+    new URL(url).protocol !== "https:"
+  ) {
+    throw new Error("Invalid checkout response");
   }
-
-  const stubId = `stub_${input.planTier}_${crypto.randomBytes(6).toString("hex")}`;
-  const stubUrl = `/pricing?checkout=stub&plan=${encodeURIComponent(input.planTier)}&session=${encodeURIComponent(stubId)}`;
-
-  return {
-    provider: "polar",
-    mode: "stub",
-    sessionId: stubId,
-    checkoutUrl: stubUrl,
-    message:
-      "Billing provider keys (POLAR_ACCESS_TOKEN or PADDLE_API_KEY) are not configured in this environment. Returning compile-safe stub session.",
-  };
+  return { provider, mode: "live", sessionId: session.id, checkoutUrl: url };
 }
 
-function timingSafeCompareStrings(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-/**
- * Verifies Polar.sh or Paddle webhook HMAC-SHA256 signatures using constant-time comparison.
- * - Polar: supports "v1,<base64>" (Standard Webhooks) or raw hex HMAC-SHA256 over rawBody (or "id.ts.body" when webhook-id & webhook-timestamp are provided)
- * - Paddle: supports "ts=<unix>;h1=<hex>" over "<ts>:<rawBody>"
- */
 export function verifyBillingWebhookSignature(params: {
   rawBody: string;
   signatureHeader: string | null;
@@ -152,154 +100,164 @@ export function verifyBillingWebhookSignature(params: {
   webhookTimestamp?: string | null;
 }): boolean {
   const { rawBody, signatureHeader, provider, secret, webhookId, webhookTimestamp } = params;
-  if (!signatureHeader || !secret) {
-    return false;
+  if (!secret || !signatureHeader) return false;
+  const polar = provider === "polar";
+  const parts = signatureHeader.split(polar ? /\s+/ : /\s*;\s*/);
+  const ts = polar ? webhookTimestamp : parts.find((s) => s.startsWith("ts="))?.slice(3);
+  if (!ts || !/^\d+$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  if (polar && !webhookId) return false;
+  const keys = [Buffer.from(secret)];
+  if (polar && /^whsec_[a-zA-Z0-9+/]+={0,2}$/.test(secret)) {
+    const decoded = Buffer.from(secret.slice(6), "base64");
+    if (decoded.length) keys.push(decoded);
   }
-
-  if (provider === "paddle") {
-    const parts = Object.fromEntries(
-      signatureHeader
-        .split(";")
-        .map((segment) => segment.trim().split("="))
-        .filter((pair): pair is [string, string] => pair.length === 2)
+  return keys.some((key) => {
+    const hmac = crypto.createHmac("sha256", key);
+    const expected = Buffer.from(
+      polar
+        ? `v1,${hmac.update(`${webhookId}.${ts}.${rawBody}`).digest("base64")}`
+        : `h1=${hmac.update(`${ts}:${rawBody}`).digest("hex")}`
     );
-    const ts = parts.ts;
-    const h1 = parts.h1;
-    if (!ts || !h1) {
-      return false;
-    }
-
-    const expectedHex = crypto
-      .createHmac("sha256", secret)
-      .update(`${ts}:${rawBody}`)
-      .digest("hex");
-
-    return timingSafeCompareStrings(expectedHex, h1);
-  }
-
-  // Polar / Standard Webhooks
-  const signedPayload =
-    webhookId && webhookTimestamp ? `${webhookId}.${webhookTimestamp}.${rawBody}` : rawBody;
-
-  const expectedHex = crypto.createHmac("sha256", secret).update(signedPayload).digest("hex");
-  const expectedBase64 = crypto.createHmac("sha256", secret).update(signedPayload).digest("base64");
-
-  const candidates = signatureHeader
-    .split(/\s+/)
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-
-  for (const candidate of candidates) {
-    const stripped = candidate.startsWith("v1,")
-      ? candidate.slice(3)
-      : candidate.startsWith("sha256=")
-        ? candidate.slice(7)
-        : candidate;
-
-    if (
-      timingSafeCompareStrings(expectedHex, stripped) ||
-      timingSafeCompareStrings(expectedBase64, stripped)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+    return parts.some((part) => {
+      const candidate = Buffer.from(part);
+      return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+    });
+  });
 }
 
-export interface NormalizedBillingWebhookEvent {
-  eventId: string;
-  provider: BillingProvider;
-  eventType: string;
-  workspaceId: string;
-  planTier: PlanTier;
-  creditsToGrant: number;
-}
+export type NormalizedBillingWebhookEvent = Pick<
+  typeof billingEvents.$inferSelect,
+  | "eventId"
+  | "eventType"
+  | "workspaceId"
+  | "paymentId"
+  | "subscriptionId"
+  | "occurredAt"
+  | "creditsToGrant"
+  | "planTier"
+  | "provider"
+>;
 
-const VALID_PAID_TIERS = new Set<PlanTier>(["starter", "pro", "agency"]);
+const lifecycle = {
+  polar: ["subscription.revoked", "subscription.past_due", "subscription.active"],
+  paddle: [
+    "subscription.canceled",
+    "subscription.paused",
+    "subscription.past_due",
+    "subscription.resumed",
+    "subscription.activated",
+  ],
+};
 
-function parsePlanTier(raw: unknown): PlanTier | null {
-  if (typeof raw !== "string") return null;
-  const normalized = raw.trim().toLowerCase();
-  if (normalized === "starter" || normalized === "validation_pack" || normalized === "validation") {
-    return "starter";
-  }
-  if (normalized === "pro" || normalized === "growth" || normalized === "radar") {
-    return "pro";
-  }
-  if (normalized === "agency" || normalized === "studio") {
-    return "agency";
-  }
-  if (normalized === "free") {
-    return "free";
-  }
-  return null;
-}
+const eventData = z.object({
+  id: z.string().min(1),
+  status: z.string().optional(),
+  paid: z.boolean().optional(),
+  subscription_id: z.string().min(1).nullish(),
+  subscription: z.object({ metadata: z.unknown().optional() }).nullish(),
+  product_id: z.string().optional(),
+  items: z.array(z.unknown()).optional(),
+  metadata: z.unknown().optional(),
+  custom_data: z.unknown().optional(),
+});
+
+const metadataSchema = z.object({
+  workspace_id: z.uuid(),
+  plan_tier: z.enum(["starter", "pro", "agency"]),
+});
 
 export function parseBillingWebhookEvent(
   payload: Record<string, unknown>,
-  provider: BillingProvider
+  provider: BillingProvider,
+  webhookId?: string | null
 ): NormalizedBillingWebhookEvent | null {
-  const eventType = String(payload.type ?? payload.event_type ?? "");
-  const data = (payload.data as Record<string, unknown> | undefined) ?? payload;
-  const metadata =
-    (data.metadata as Record<string, unknown> | undefined) ??
-    (data.custom_data as Record<string, unknown> | undefined) ??
-    (payload.metadata as Record<string, unknown> | undefined) ??
-    {};
-
-  const eventId = String(
-    payload.id ??
-      payload.event_id ??
-      data.id ??
-      crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex")
-  );
-
-  const workspaceId = String(metadata.workspace_id ?? metadata.workspaceId ?? "").trim();
-  const planTier = parsePlanTier(metadata.plan_tier ?? metadata.planTier);
-
-  if (!workspaceId || !planTier || !VALID_PAID_TIERS.has(planTier)) {
+  const polar = provider === "polar";
+  const eventType = polar ? payload.type : payload.event_type;
+  const eventId = polar ? webhookId : payload.event_id;
+  const time = polar ? payload.timestamp : payload.occurred_at;
+  if (
+    typeof eventType !== "string" ||
+    typeof eventId !== "string" ||
+    !eventId ||
+    typeof time !== "string" ||
+    !Number.isFinite(Date.parse(time))
+  )
     return null;
+  const payment = eventType === (polar ? "order.paid" : "transaction.completed");
+  if (!payment && !lifecycle[provider].includes(eventType)) return null;
+  const parsed = eventData.safeParse(payload.data);
+  if (!parsed.success) return null;
+  const data = parsed.data;
+  let metadata = metadataSchema.safeParse(polar ? data.metadata : data.custom_data);
+  if (!metadata.success && polar && payment && data.subscription_id) {
+    metadata = metadataSchema.safeParse(data.subscription?.metadata);
   }
-
-  // Only grant credits on successful purchase / subscription activation / renewal events
-  const grantableTypes = new Set([
-    "order.paid",
-    "order.created",
-    "checkout.updated",
-    "subscription.active",
-    "subscription.created",
-    "subscription.updated",
-    "transaction.completed",
-    "transaction.paid",
-    "subscription.activated",
-  ]);
-
-  if (eventType && !grantableTypes.has(eventType)) {
-    return null;
+  if (!metadata.success) return null;
+  const { workspace_id: workspaceId, plan_tier: planTier } = metadata.data;
+  const subscriptionId = payment ? (data.subscription_id ?? null) : data.id;
+  if ((planTier === "starter") !== (subscriptionId === null)) return null;
+  if (payment) {
+    if (polar) {
+      if (
+        data.status !== "paid" ||
+        data.paid !== true ||
+        data.product_id !== catalogId(provider, planTier)
+      )
+        return null;
+    } else {
+      const item = z
+        .object({ price: z.object({ id: z.string() }), quantity: z.literal(1) })
+        .safeParse(data.items?.[0]);
+      if (
+        data.status !== "completed" ||
+        data.items?.length !== 1 ||
+        !item.success ||
+        item.data.price.id !== catalogId(provider, planTier)
+      )
+        return null;
+    }
   }
-
-  const planDef = getPlanDefinition(planTier);
-  const explicitCredits = Number(metadata.credits_granted ?? metadata.creditsGranted);
-  const creditsToGrant =
-    Number.isFinite(explicitCredits) && explicitCredits > 0
-      ? Math.floor(explicitCredits)
-      : planDef.creditsGranted;
-
   return {
     eventId,
+    eventType,
     provider,
-    eventType: eventType || "order.paid",
     workspaceId,
     planTier,
-    creditsToGrant,
+    subscriptionId,
+    paymentId: payment ? data.id : null,
+    occurredAt: new Date(time),
+    creditsToGrant: payment ? getPlanDefinition(planTier).creditsGranted : 0,
   };
 }
 
-const processedWebhookEventIds = new Set<string>();
-
-export function resetProcessedWebhookEventsForTests(): void {
-  processedWebhookEventIds.clear();
+export function resolveBillingTier(events: NormalizedBillingWebhookEvent[]): PlanTier {
+  const subscriptions = new Map<string, { active?: boolean; tier?: PlanTier }>();
+  let tier: PlanTier = "free";
+  for (const event of [...events].sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime())) {
+    if (!event.subscriptionId) {
+      if (event.paymentId) tier = "starter";
+      continue;
+    }
+    const key = `${event.provider}:${event.subscriptionId}`;
+    const state = subscriptions.get(key) ?? {};
+    if (event.paymentId) state.tier ??= event.planTier;
+    if (["subscription.revoked", "subscription.canceled"].includes(event.eventType)) {
+      state.active = false;
+    } else {
+      state.active ??=
+        Boolean(event.paymentId) ||
+        ["subscription.active", "subscription.activated", "subscription.resumed"].includes(
+          event.eventType
+        );
+    }
+    subscriptions.set(key, state);
+  }
+  for (const state of subscriptions.values()) {
+    if (!state.active) continue;
+    if (state.tier === "agency") return "agency";
+    if (state.tier === "pro") tier = "pro";
+  }
+  return tier;
 }
 
 export interface ProcessWebhookResult {
@@ -308,48 +266,37 @@ export interface ProcessWebhookResult {
   workspace: Workspace | null;
 }
 
-/**
- * Idempotently updates workspace tier and credits from a verified billing webhook event.
- * Uses Upstash Redis NX key when available, with an in-memory fallback set for single-instance/tests.
- */
 export async function processBillingWebhookEvent(
   db: Database,
-  event: NormalizedBillingWebhookEvent,
-  options: { redis?: Redis | null } = {}
+  event: NormalizedBillingWebhookEvent
 ): Promise<ProcessWebhookResult> {
-  const dedupeKey = `pop:billing:event:${event.provider}:${event.eventId}`;
-
-  if (options.redis) {
-    const acquired = await options.redis.set(dedupeKey, "1", {
-      nx: true,
-      ex: 60 * 60 * 24 * 7,
-    });
-    if (!acquired) {
-      return { applied: false, duplicate: true, workspace: null };
-    }
-  } else {
-    if (processedWebhookEventIds.has(dedupeKey)) {
-      return { applied: false, duplicate: true, workspace: null };
-    }
-    processedWebhookEventIds.add(dedupeKey);
-  }
-
-  const [updated] = await db
-    .update(workspaces)
-    .set({
-      planTier: event.planTier,
-      creditsRemaining: sql`${workspaces.creditsRemaining} + ${event.creditsToGrant}`,
-    })
-    .where(eq(workspaces.id, event.workspaceId))
-    .returning();
-
-  if (!updated) {
-    return { applied: false, duplicate: false, workspace: null };
-  }
-
-  return {
-    applied: true,
-    duplicate: false,
-    workspace: updated,
-  };
+  return db.transaction(async (tx) => {
+    const byWorkspace = eq(workspaces.id, event.workspaceId);
+    const [owner] = await tx
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(byWorkspace)
+      .for("update");
+    if (!owner) throw new Error("Billing workspace not found");
+    const [receipt] = await tx
+      .insert(billingEvents)
+      .values(event)
+      .onConflictDoNothing()
+      .returning({ id: billingEvents.id });
+    if (!receipt) return { applied: false, duplicate: true, workspace: null };
+    const history = await tx
+      .select()
+      .from(billingEvents)
+      .where(eq(billingEvents.workspaceId, event.workspaceId));
+    const [workspace] = await tx
+      .update(workspaces)
+      .set({
+        planTier: resolveBillingTier(history),
+        creditsRemaining: sql`${workspaces.creditsRemaining} + ${event.creditsToGrant}`,
+      })
+      .where(byWorkspace)
+      .returning();
+    if (!workspace) throw new Error("Billing update failed");
+    return { applied: true, duplicate: false, workspace };
+  });
 }

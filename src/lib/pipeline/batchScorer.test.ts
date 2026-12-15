@@ -152,4 +152,20 @@ describe("runProgressiveBatchScoring", () => {
     expect(result.batchStats[0]?.dropReasons.self_promotion).toBe(1);
     expect(result.batchStats[0]?.dropReasons.older_than_90_days).toBe(1);
   });
+
+  it("surfaces late batch failures so the worker can retry instead of publishing a false verdict", async () => {
+    await expect(
+      runProgressiveBatchScoring(
+        [makePrefiltered(0), makePrefiltered(1)],
+        { productName: "DeployFast", problemStatements: [], now: NOW },
+        {
+          batchSize: 1,
+          scorer: async (_batch, _context, index) => {
+            if (index === 1) throw new Error("scoring unavailable");
+            return [];
+          },
+        }
+      )
+    ).rejects.toThrow("scoring unavailable");
+  });
 });

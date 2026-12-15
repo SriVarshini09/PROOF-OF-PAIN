@@ -157,13 +157,18 @@ export default function ScanProblemsPage({ params }: { params: Promise<{ id: str
 
       const runRes = await fetch(`/api/scans/${encodeURIComponent(scanId)}/run`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          forceFresh: new URLSearchParams(window.location.search).get("fresh") === "1",
+        }),
       });
       if (!runRes.ok) {
         const errData = (await runRes.json().catch(() => ({}))) as { error?: string };
         throw new Error(errData.error ?? `Failed to trigger scan (HTTP ${runRes.status})`);
       }
 
-      router.push(`/app/search/${scanId}`);
+      const result = await runRes.json();
+      router.push(`/app/search/${encodeURIComponent(result.scanId)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to run scan");
       setIsRunning(false);

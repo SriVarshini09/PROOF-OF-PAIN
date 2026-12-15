@@ -4,8 +4,13 @@ import { z } from "zod";
 import { getDb, products, radarSchedules } from "@/db";
 import { resolveActiveWorkspace } from "@/lib/auth";
 import { getPlanEntitlements } from "@/lib/billing";
-import { computeNextRunAt, validateSlackWebhookUrl } from "@/lib/radar";
-import { inngest } from "@/lib/services/inngest";
+import {
+  computeNextRunAt,
+  publicRadarSchedule,
+  radarChannelError,
+  validateSlackWebhookUrl,
+} from "@/lib/radar";
+import { inngest } from "@/lib/services/inngest-client";
 import { uuidParamSchema } from "@/lib/validation/scanSchemas";
 
 const patchRadarSchema = z
@@ -68,7 +73,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const db = getDb();
   const ctx = await resolveActiveWorkspace(request, db);
   const ws = ctx.workspace;
-  if (!ws) {
+  if (!ws || (ws.ownerUserId && ctx.user?.id !== ws.ownerUserId)) {
     return NextResponse.json({ error: "Workspace not found" }, { status: 401 });
   }
 
@@ -107,6 +112,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     );
   }
 
+  const error = radarChannelError(
+    parsed.data.emailEnabled ?? existing.schedule.emailEnabled,
+    normalizedSlackUrl === undefined ? existing.schedule.slackWebhookUrl : normalizedSlackUrl,
+    ws.ownerUserId
+  );
+  if (error) return NextResponse.json({ error }, { status: 400 });
+
   let updatedSchedule = existing.schedule;
   const updateSet: Partial<typeof radarSchedules.$inferInsert> = {};
 
@@ -127,28 +139,34 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       .set(updateSet)
       .where(eq(radarSchedules.id, existing.schedule.id))
       .returning();
-    if (updated) {
-      updatedSchedule = updated;
-    }
+    if (!updated) return NextResponse.json({ error: "Radar schedule not found" }, { status: 404 });
+    updatedSchedule = updated;
   }
 
   let triggeredEventIds: string[] | null = null;
   if (parsed.data.triggerNow) {
-    const sent = await inngest.send({
-      name: "radar/run",
-      data: {
-        scheduleId: updatedSchedule.id,
-        productId: updatedSchedule.productId,
-        recipientEmail: ctx.user?.email ?? undefined,
-        force: true,
-      },
-    });
-    triggeredEventIds = sent.ids;
+    try {
+      const sent = await inngest.send({
+        id: `radar-manual/${updatedSchedule.id}/${Math.floor(Date.now() / 60000)}`,
+        name: "radar/run",
+        data: {
+          scheduleId: updatedSchedule.id,
+          productId: updatedSchedule.productId,
+          force: true,
+        },
+      });
+      triggeredEventIds = sent.ids;
+    } catch {
+      return NextResponse.json(
+        { error: "Could not queue Radar delivery. Please retry." },
+        { status: 503 }
+      );
+    }
   }
 
   return NextResponse.json({
     schedule: {
-      ...updatedSchedule,
+      ...publicRadarSchedule(updatedSchedule),
       productName: existing.productName,
       canonicalUrl: existing.canonicalUrl,
     },
@@ -166,7 +184,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   const db = getDb();
   const ctx = await resolveActiveWorkspace(request, db);
   const ws = ctx.workspace;
-  if (!ws) {
+  if (!ws || (ws.ownerUserId && ctx.user?.id !== ws.ownerUserId)) {
     return NextResponse.json({ error: "Workspace not found" }, { status: 401 });
   }
 

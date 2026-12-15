@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
+import { pkceStorage } from "@/lib/auth/pkce";
 import { ArrowRight, CheckCircle2, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,15 @@ function LoginForm() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !anonKey) return null;
-    return createClient(url, anonKey);
+    return createClient(url, anonKey, {
+      auth: {
+        flowType: "pkce",
+        storageKey: "pop-login",
+        detectSessionInUrl: false,
+        autoRefreshToken: false,
+        storage: pkceStorage,
+      },
+    });
   }, []);
 
   const handleMagicLink = async (event: React.FormEvent) => {

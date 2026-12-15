@@ -2,6 +2,8 @@ import { EventSchemas, Inngest } from "inngest";
 import { z } from "zod";
 
 export const scanRunEventDataSchema = z.object({
+  attemptId: z.string().uuid().optional(),
+  freeRetry: z.boolean().optional(),
   scanId: z.string().uuid(),
   productId: z.string().uuid(),
   canonicalUrl: z.string().url(),
@@ -15,7 +17,6 @@ export const radarTickEventDataSchema = z.object({
 export const radarRunEventDataSchema = z.object({
   scheduleId: z.string().uuid(),
   productId: z.string().uuid().optional(),
-  recipientEmail: z.string().email().optional(),
   force: z.boolean().optional(),
 });
 

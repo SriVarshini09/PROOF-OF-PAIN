@@ -507,16 +507,22 @@ export function evaluateEnvChecks(env: Record<string, string | undefined>): {
       message: `${partialName} requires both API token and webhook secret to verify /api/webhooks/billing`,
     };
   } else if (polarComplete || paddleComplete) {
+    const prefix = polarComplete ? "POLAR_PRODUCT" : "PADDLE_PRICE";
+    const missing = ["STARTER", "PRO", "AGENCY"]
+      .map((tier) => `${prefix}_${tier}`)
+      .filter((name) => !env[name]?.trim());
     const active = [polarComplete ? "Polar.sh" : null, paddleComplete ? "Paddle" : null]
       .filter(Boolean)
       .join(" + ");
     billingSummary = {
       name: "BILLING_PROVIDER_PAIR",
       group: "Payments & Bot Defense",
-      required: false,
-      status: "pass",
+      required: true,
+      status: missing.length ? "fail" : "pass",
       displayValue: active,
-      message: `Active Merchant-of-Record checkout & webhook verification (${active})`,
+      message: missing.length
+        ? `Missing checkout catalog IDs: ${missing.join(", ")}`
+        : `Checkout and webhook configuration present (${active})`,
     };
   } else {
     billingSummary = {
@@ -524,8 +530,8 @@ export function evaluateEnvChecks(env: Record<string, string | undefined>): {
       group: "Payments & Bot Defense",
       required: false,
       status: "warn",
-      displayValue: "stub mode",
-      message: "Neither Polar.sh nor Paddle configured — checkout runs in stub mode",
+      displayValue: "disabled",
+      message: "Neither Polar.sh nor Paddle configured — production checkout disabled",
     };
   }
 

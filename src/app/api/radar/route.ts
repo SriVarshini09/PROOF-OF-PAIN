@@ -4,7 +4,12 @@ import { z } from "zod";
 import { getDb, products, radarSchedules } from "@/db";
 import { resolveActiveWorkspace } from "@/lib/auth";
 import { getPlanEntitlements } from "@/lib/billing";
-import { computeNextRunAt, validateSlackWebhookUrl } from "@/lib/radar";
+import {
+  computeNextRunAt,
+  publicRadarSchedule,
+  radarChannelError,
+  validateSlackWebhookUrl,
+} from "@/lib/radar";
 
 const createRadarSchema = z.object({
   productId: z.string().uuid(),
@@ -18,7 +23,7 @@ export async function GET(request: NextRequest) {
   const ctx = await resolveActiveWorkspace(request, db);
   const ws = ctx.workspace;
 
-  if (!ws) {
+  if (!ws || (ws.ownerUserId && ctx.user?.id !== ws.ownerUserId)) {
     return NextResponse.json({
       planTier: "free",
       weeklyRadarEnabled: false,
@@ -60,7 +65,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     planTier: ws.planTier,
     weeklyRadarEnabled: entitlements.weeklyRadar,
-    schedules: scheduleRows,
+    schedules: scheduleRows.map(publicRadarSchedule),
     products: workspaceProducts,
   });
 }
@@ -99,7 +104,7 @@ export async function POST(request: NextRequest) {
   const db = getDb();
   const ctx = await resolveActiveWorkspace(request, db);
   const ws = ctx.workspace;
-  if (!ws) {
+  if (!ws || (ws.ownerUserId && ctx.user?.id !== ws.ownerUserId)) {
     return NextResponse.json(
       { error: "Workspace not found. Run a scan or sign in first." },
       { status: 401 }
@@ -117,6 +122,9 @@ export async function POST(request: NextRequest) {
       { status: 402 }
     );
   }
+
+  const error = radarChannelError(parsed.data.emailEnabled, normalizedSlackUrl, ws.ownerUserId);
+  if (error) return NextResponse.json({ error }, { status: 400 });
 
   const [product] = await db
     .select()
@@ -140,10 +148,12 @@ export async function POST(request: NextRequest) {
     })
     .returning();
 
+  if (!created)
+    return NextResponse.json({ error: "Could not create Radar schedule" }, { status: 500 });
   return NextResponse.json(
     {
       schedule: {
-        ...created,
+        ...publicRadarSchedule(created),
         productName: product.name,
         canonicalUrl: product.canonicalUrl,
       },

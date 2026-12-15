@@ -1,30 +1,24 @@
 # Proof of Pain — Production Launch & Deploy Guide
 
 Concise, step-by-step checklist to take **Proof of Pain** live on Vercel tonight.
-Target runtime: **Next.js 16 (App Router)** + **Supabase Postgres/pgvector/Realtime/Auth** + **Upstash Redis** + **Inngest** + **Polar.sh or Paddle** + **Cloudflare Turnstile** + **Resend**.
+Target runtime: **Next.js 16 (App Router)** + **Supabase Postgres/pgvector/Auth** + **Upstash Redis** + **Inngest** + **Polar.sh or Paddle** + **Cloudflare Turnstile** + **Resend**.
 
 ---
 
-## 1. Supabase (Database, `pgvector`, Realtime & Auth)
+## 1. Supabase (Database, `pgvector` & Auth)
 
 1. **Create a Supabase project** in the same region as your Vercel deployment (recommended: `us-east-1`).
-2. **Apply the initial migration** (`drizzle/0000_colossal_king_bedlam.sql`), which enables `pgvector` (`CREATE EXTENSION IF NOT EXISTS vector;`) and creates all 12 tables and enums:
+2. **Apply all migrations** using the database owner. Before upgrading an existing database, check for duplicate non-null `workspaces.owner_user_id` values and reconcile them before adding the unique index. Drain in-flight scans before upgrading.
    ```bash
    DATABASE_URL="postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres" pnpm db:migrate
    ```
-   _(Alternative: paste `drizzle/0000_colossal_king_bedlam.sql` directly into the Supabase SQL Editor and run it.)_
-3. **Enable Supabase Realtime** on `scans` and `evidence_items` so Batch-1 progressive scoring streams to `/app/search/[id]` in ~12 seconds:
-   - **SQL Editor** (fastest):
-     ```sql
-     ALTER PUBLICATION supabase_realtime ADD TABLE public.scans, public.evidence_items;
-     ```
-   - Or in **Dashboard -> Database -> Replication -> `supabase_realtime`**, toggle `scans` and `evidence_items` on.
+3. Keep row-level security enabled on all 13 tables. Use a server-only database connection with owner privileges. The scan page polls the workspace-scoped API every 2.5 seconds while queued or running; no browser database grants or Realtime publication are needed.
 4. **Configure Supabase Auth** (**Dashboard -> Authentication -> URL Configuration**):
    - **Site URL:** `https://<your-production-domain>`
    - **Redirect URLs:** add:
      - `https://<your-production-domain>/auth/callback`
      - `http://localhost:3000/auth/callback` (local dev)
-   - Under **Authentication -> Providers**, enable **Email (Magic Link)** and **Google OAuth** (optional).
+   - Under **Authentication -> Providers**, enable **Email (Magic Link)** and **Google OAuth** (optional). Open the magic link in the same browser that initiated sign-in for the PKCE verifier.
 5. **Collect keys** (**Project Settings -> API & Database**):
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -33,7 +27,7 @@ Target runtime: **Next.js 16 (App Router)** + **Supabase Postgres/pgvector/Realt
 
 ---
 
-## 2. Upstash Redis (Rate Limits, 24h Scan Cache & Webhook Idempotency)
+## 2. Upstash Redis (Rate Limits, 24h Scan Cache & Spend Guards)
 
 1. Create a serverless Redis database in **Upstash** in the same region (`us-east-1`).
 2. Copy the REST credentials:
@@ -71,18 +65,19 @@ Recommended resilience & rate-limit keys (optional, prevent degraded scans under
 
 ## 5. Billing — Polar.sh or Paddle (Merchant of Record)
 
-Configure **either** Polar.sh or Paddle (both are supported by `src/lib/billing/provider.ts` and `/api/webhooks/billing`). Without billing keys, checkout falls back to stub mode.
+Configure **either** Polar.sh or Paddle. Only signed-in workspace owners can check out. Missing configuration disables production checkout; the stub is for local development only. Use Polar product IDs or Paddle price IDs, not display names. For Paddle, configure an approved default payment link with Paddle.js.
 
 1. Create the 3 paid products matching `src/lib/billing/plans.ts`:
-   | Plan Tier | Product Name    | Price        | Credits Granted | Env Var (Polar / Paddle)                       |
-   | --------- | --------------- | ------------ | --------------- | ---------------------------------------------- |
-   | `starter` | Validation Pack | $29 one-time | 5 checks        | `POLAR_PRICE_STARTER` / `PADDLE_PRICE_STARTER` |
-   | `pro`     | Growth / Radar  | $49/month    | 20 checks/mo    | `POLAR_PRICE_PRO` / `PADDLE_PRICE_PRO`         |
-   | `agency`  | Studio / Agency | $149/month   | 100 checks/mo   | `POLAR_PRICE_AGENCY` / `PADDLE_PRICE_AGENCY`   |
+   | Plan Tier | Product Name    | Price        | Credits Granted | Env Var (Polar / Paddle)                         |
+   | --------- | --------------- | ------------ | --------------- | ------------------------------------------------ |
+   | `starter` | Validation Pack | $29 one-time | 5 checks        | `POLAR_PRODUCT_STARTER` / `PADDLE_PRICE_STARTER` |
+   | `pro`     | Growth / Radar  | $49/month    | 20 checks/mo    | `POLAR_PRODUCT_PRO` / `PADDLE_PRICE_PRO`         |
+   | `agency`  | Studio / Agency | $149/month   | 100 checks/mo   | `POLAR_PRODUCT_AGENCY` / `PADDLE_PRICE_AGENCY`   |
 2. Configure the webhook endpoint:
    - **URL:** `https://<your-production-domain>/api/webhooks/billing`
-   - **Polar.sh:** copy `POLAR_ACCESS_TOKEN` and `POLAR_WEBHOOK_SECRET` (verified via `webhook-signature` / `x-polar-signature`).
-   - **Paddle:** copy `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET` (verified via `paddle-signature`).
+   - **Polar.sh:** set `POLAR_ACCESS_TOKEN` and `POLAR_WEBHOOK_SECRET`; subscribe to `order.paid`, `subscription.active`, `subscription.past_due`, `subscription.revoked`.
+   - **Paddle:** set `PADDLE_API_KEY` and `PADDLE_WEBHOOK_SECRET`; subscribe to `transaction.completed`, `subscription.activated`, `subscription.paused`, `subscription.resumed`, `subscription.past_due`, `subscription.canceled`.
+   - Only confirmed payments grant credits. Verify the checkout metadata, plan, and exactly one grant in `billing_events` on repeat delivery. Configure staging separately; the checkout API targets live provider hosts, so use mocked HTTP fixtures for offline tests.
 
 ---
 
@@ -104,7 +99,7 @@ Configure **either** Polar.sh or Paddle (both are supported by `src/lib/billing/
    - **Sync URL:** `https://<your-production-domain>/api/inngest`
 3. Verify all 3 functions register cleanly:
    - `scan/run` (progressive 5-step discovery, scoring, and synthesis pipeline)
-   - Weekly Radar cron dispatcher
+   - Hourly dispatcher for due daily and weekly Radar schedules
    - `radar/run` (per-product Weekly Pain Radar digest via Resend + Slack webhook)
 
 ---
@@ -138,4 +133,15 @@ Configure **either** Polar.sh or Paddle (both are supported by `src/lib/billing/
 5. **Final Smoke Check:**
    - `GET https://<your-production-domain>/api/health` returns `"status": "ok"` with all expected services `true`.
    - Open `/`, `/demo`, and `/dossier/soc2-automation` (plus `/api/dossiers/soc2-automation/pdf`).
-   - Run 1 live check from `/app/new`, confirm Turnstile passes, Batch-1 results stream via Supabase Realtime, and deterministic verdict + Homepage Copy Audit render cleanly.
+   - Run 1 authorized staging check from `/app/new`, confirm Turnstile passes, Batch-1 results appear via the scoped API, and deterministic verdict + Homepage Copy Audit render cleanly.
+
+## Offline integration test
+
+Use a disposable Postgres database with pgvector on `127.0.0.1`. Set `TEST_DATABASE_URL` to its connection string. The integration suite is skipped without this variable.
+
+```bash
+DATABASE_URL="$TEST_DATABASE_URL" pnpm db:migrate
+pnpm test
+```
+
+This exercises route handlers, worker steps, credits, billing receipts, and Radar against Postgres. Auth transport, URL reading, sources, event dispatch, and delivery use fixtures; AI uses local heuristics. It does not validate real provider credentials, callbacks, or delivery.

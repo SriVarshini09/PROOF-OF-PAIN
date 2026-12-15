@@ -8,6 +8,20 @@
       "when": 1797204419293,
       "tag": "0000_colossal_king_bedlam",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797366152859,
+      "tag": "0001_scan_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797366278097,
+      "tag": "0002_billing_receipts",
+      "breakpoints": true
     }
   ]
 }

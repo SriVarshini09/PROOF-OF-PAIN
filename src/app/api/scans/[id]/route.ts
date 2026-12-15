@@ -12,12 +12,11 @@ import {
   problemStatements,
   products,
   scans,
-  workspaces,
   type Conversation,
   type OutreachDraft,
 } from "@/db";
 import { resolveActiveWorkspace } from "@/lib/auth";
-import { getPlanEntitlements, type PlanTier } from "@/lib/billing";
+import { getPlanEntitlements, applyPlanGatingToScan } from "@/lib/billing";
 import { computeBudgetProofMatrix } from "@/lib/scoring/matrix";
 import { uuidParamSchema } from "@/lib/validation/scanSchemas";
 
@@ -76,9 +75,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     db.select().from(dossiers).where(eq(dossiers.scanId, scanRow.id)).limit(1),
   ]);
 
-  const evidenceIds = evidenceRows.map((item) => item.id);
+  const planTier = workspaceCtx.workspace.planTier;
+  const view = applyPlanGatingToScan({
+    planTier,
+    evidence: evidenceRows,
+    homepageAudit: auditRows[0] ?? null,
+  });
+  const evidenceIds = view.visibleEvidence.map((item) => item.id);
 
-  const [competitorRows, draftRows, conversationRows, workspaceRows] = await Promise.all([
+  const [competitorRows, draftRows, conversationRows] = await Promise.all([
     db.select().from(competitors).where(eq(competitors.productId, productRow.id)),
     evidenceIds.length > 0
       ? db.select().from(outreachDrafts).where(inArray(outreachDrafts.evidenceItemId, evidenceIds))
@@ -93,17 +98,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
               eq(conversations.workspaceId, workspaceCtx.workspace.id)
             )
           )
-      : Promise.resolve([]),
-    productRow
-      ? db
-          .select({
-            id: workspaces.id,
-            planTier: workspaces.planTier,
-            creditsRemaining: workspaces.creditsRemaining,
-          })
-          .from(workspaces)
-          .where(eq(workspaces.id, productRow.workspaceId))
-          .limit(1)
       : Promise.resolve([]),
   ]);
 
@@ -123,17 +117,17 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   }
 
   const matrix = computeBudgetProofMatrix(evidenceRows);
-  const planTier: PlanTier = workspaceRows[0]?.planTier ?? "free";
 
   return NextResponse.json({
     scan: scanRow,
     product: productRow,
     competitors: competitorRows,
     problemStatements: problemRows,
-    evidence: evidenceRows,
+    evidence: view.visibleEvidence,
+    hiddenCopyAuditCount: view.hiddenCopyAuditCount,
     matrix,
-    painClusters: clusterRows,
-    homepageAudit: auditRows[0] ?? null,
+    painClusters: view.isEvidenceGated ? [] : clusterRows,
+    homepageAudit: view.gatedHomepageAudit,
     outreachDrafts: draftsByEvidence,
     conversations: conversationsByEvidence,
     dossier: dossierRows[0] ?? null,

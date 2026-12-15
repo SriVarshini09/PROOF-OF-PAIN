@@ -116,9 +116,9 @@ export const workspaces = pgTable(
   },
   (table) => [
     uniqueIndex("workspaces_visitor_token_hash_idx").on(table.visitorTokenHash),
-    index("workspaces_owner_user_id_idx").on(table.ownerUserId),
+    uniqueIndex("workspaces_owner_user_id_idx").on(table.ownerUserId),
   ]
-);
+).enableRLS();
 
 export const products = pgTable(
   "products",
@@ -137,7 +137,7 @@ export const products = pgTable(
     index("products_workspace_id_idx").on(table.workspaceId),
     index("products_canonical_url_idx").on(table.canonicalUrl),
   ]
-);
+).enableRLS();
 
 export const competitors = pgTable(
   "competitors",
@@ -152,7 +152,7 @@ export const competitors = pgTable(
     trackGraveyard: boolean("track_graveyard").notNull().default(true),
   },
   (table) => [index("competitors_product_id_idx").on(table.productId)]
-);
+).enableRLS();
 
 export const scans = pgTable(
   "scans",
@@ -162,6 +162,7 @@ export const scans = pgTable(
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
     status: scanStatusEnum("status").notNull().default("draft"),
+    attemptId: uuid("attempt_id"),
     sourceHealthJson: jsonb("source_health_json")
       .$type<Record<string, SourceHealthEntry>>()
       .notNull()
@@ -180,7 +181,7 @@ export const scans = pgTable(
     index("scans_cache_key_idx").on(table.cacheKey),
     index("scans_status_idx").on(table.status),
   ]
-);
+).enableRLS();
 
 export const problemStatements = pgTable(
   "problem_statements",
@@ -196,7 +197,7 @@ export const problemStatements = pgTable(
     }),
   },
   (table) => [index("problem_statements_scan_id_idx").on(table.scanId)]
-);
+).enableRLS();
 
 export const evidenceItems = pgTable(
   "evidence_items",
@@ -232,7 +233,7 @@ export const evidenceItems = pgTable(
       table.embedding.op("vector_cosine_ops")
     ),
   ]
-);
+).enableRLS();
 
 export const painClusters = pgTable(
   "pain_clusters",
@@ -247,7 +248,7 @@ export const painClusters = pgTable(
     fundedRatio: real("funded_ratio").notNull().default(0),
   },
   (table) => [index("pain_clusters_scan_id_idx").on(table.scanId)]
-);
+).enableRLS();
 
 export const homepageAudits = pgTable(
   "homepage_audits",
@@ -261,7 +262,7 @@ export const homepageAudits = pgTable(
     objectionsJson: jsonb("objections_json").$type<ObjectionItem[]>().notNull().default([]),
   },
   (table) => [uniqueIndex("homepage_audits_scan_id_idx").on(table.scanId)]
-);
+).enableRLS();
 
 export const outreachDrafts = pgTable(
   "outreach_drafts",
@@ -278,7 +279,7 @@ export const outreachDrafts = pgTable(
     editedByUser: boolean("edited_by_user").notNull().default(false),
   },
   (table) => [index("outreach_drafts_evidence_item_id_idx").on(table.evidenceItemId)]
-);
+).enableRLS();
 
 export const conversations = pgTable(
   "conversations",
@@ -300,7 +301,7 @@ export const conversations = pgTable(
     index("conversations_workspace_id_idx").on(table.workspaceId),
     uniqueIndex("conversations_workspace_evidence_idx").on(table.workspaceId, table.evidenceItemId),
   ]
-);
+).enableRLS();
 
 export const dossiers = pgTable(
   "dossiers",
@@ -319,7 +320,7 @@ export const dossiers = pgTable(
     uniqueIndex("dossiers_slug_idx").on(table.slug),
     index("dossiers_scan_id_idx").on(table.scanId),
   ]
-);
+).enableRLS();
 
 export const radarSchedules = pgTable(
   "radar_schedules",
@@ -338,14 +339,14 @@ export const radarSchedules = pgTable(
     index("radar_schedules_product_id_idx").on(table.productId),
     index("radar_schedules_next_run_at_idx").on(table.nextRunAt),
   ]
-);
+).enableRLS();
 
 export type Workspace = typeof workspaces.$inferSelect;
 export type NewWorkspace = typeof workspaces.$inferInsert;
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Competitor = typeof competitors.$inferSelect;
-export type Scan = typeof scans.$inferSelect;
+export type Scan = Omit<typeof scans.$inferSelect, "attemptId">;
 export type ProblemStatement = typeof problemStatements.$inferSelect;
 export type EvidenceItem = typeof evidenceItems.$inferSelect;
 export type NewEvidenceItem = typeof evidenceItems.$inferInsert;
@@ -355,3 +356,27 @@ export type OutreachDraft = typeof outreachDrafts.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type Dossier = typeof dossiers.$inferSelect;
 export type RadarSchedule = typeof radarSchedules.$inferSelect;
+
+export const billingEvents = pgTable(
+  "billing_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    eventType: text("event_type").notNull(),
+    paymentId: text("payment_id"),
+    subscriptionId: text("subscription_id"),
+    planTier: planTierEnum("plan_tier").notNull(),
+    creditsToGrant: integer("credits_to_grant").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("billing_provider_event_idx").on(table.provider, table.eventId),
+    uniqueIndex("billing_provider_payment_idx").on(table.provider, table.paymentId),
+    index("billing_workspace_idx").on(table.workspaceId),
+  ]
+).enableRLS();
