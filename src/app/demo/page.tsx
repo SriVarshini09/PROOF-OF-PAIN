@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { DemoExplorer } from "@/components/DemoExplorer";
+import { FlagshipDossiersSection } from "@/components/FlagshipDossiersSection";
+import { Button } from "@/components/ui/button";
+import { buildDemoScanFixture } from "@/lib/demo/sampleScan";
+
+export const metadata: Metadata = {
+  title: "Interactive Demo — Proof of Pain",
+  description:
+    "Explore a complete deterministic Proof of Pain scan (Verdict, Budget-Proof 2x2 Matrix, Pain Clusters, Homepage Copy Audit, Competitor Graveyard, and Two-Mode Drafts) with zero sign-up.",
+};
+
+export default function DemoPage() {
+  const fixture = buildDemoScanFixture();
+
+  return (
+    <div className="min-h-screen">
+      <header className="bg-card/80 sticky top-0 z-20 border-b backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+            <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md text-xs font-bold">
+              PP
+            </span>
+            <span>Proof of Pain</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/pricing">Pricing</Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href="/app/new">
+                Run Free Check
+                <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-6">
+        <DemoExplorer fixture={fixture} />
+        <FlagshipDossiersSection compact />
+      </main>
+    </div>
+  );
+}
