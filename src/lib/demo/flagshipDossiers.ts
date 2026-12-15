@@ -1438,6 +1438,7 @@ function buildDossierFromSpec(spec: FlagshipDossierSpec, now: Date): DossierView
     scan,
     product,
     workspacePlanTier: "pro",
+    isExample: true,
     whiteLabel: false,
     evidence,
     painClusters,

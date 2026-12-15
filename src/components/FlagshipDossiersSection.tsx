@@ -9,25 +9,25 @@ export function FlagshipDossiersSection({ compact = false }: { compact?: boolean
   const summaries = listFlagshipDossierSummaries();
 
   return (
-    <section className="space-y-6" aria-labelledby="live-proof-dossiers-heading">
+    <section className="space-y-6" aria-labelledby="example-dossiers-heading">
       <div className="max-w-2xl space-y-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
           <FileCheck2 className="size-4" />
-          Live Proof Dossiers · Public Non-Social Evidence
+          Offline examples
         </div>
         <h2
-          id="live-proof-dossiers-heading"
+          id="example-dossiers-heading"
           className={
             compact
               ? "text-xl font-bold tracking-tight sm:text-2xl"
               : "text-2xl font-bold tracking-tight sm:text-3xl"
           }
         >
-          Inspect 3 live flagship Validation Dossiers
+          Explore three sample validation dossiers
         </h2>
         <p className="text-muted-foreground text-sm">
-          Every dossier is built from deterministic verdict math, verbatim quote verification, and
-          zero-PII public buyer threads—complete with dynamic OG cards and downloadable PDF reports.
+          These examples show how to read a verdict and download a report. Quotes, counts and budget
+          signals are illustrative, not verified buyer demand.
         </p>
       </div>
 
@@ -72,7 +72,7 @@ export function FlagshipDossiersSection({ compact = false }: { compact?: boolean
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button asChild size="sm" className="flex-1">
                   <Link href={`/dossier/${item.slug}`}>
-                    Open Dossier
+                    Open Example
                     <ArrowRight className="size-3.5" />
                   </Link>
                 </Button>

@@ -158,7 +158,9 @@ export default function HomePage() {
                   <CheckCircle2 className="mr-1 size-3.5" />
                   VERDICT: GO
                 </Badge>
-                <span className="text-muted-foreground text-xs">90-day verified scan</span>
+                <span className="text-muted-foreground text-xs">
+                  Offline example · Not live demand
+                </span>
               </div>
               <CardTitle className="text-xl">20 Strong Matches · 17 Budget Proofs</CardTitle>
               <CardDescription className="text-xs">
@@ -182,7 +184,7 @@ export default function HomePage() {
                 &ldquo;We are paying $18,000 a year for Vanta and still spent 40 engineering hours
                 last week taking manual AWS IAM screenshots...&rdquo;
                 <div className="text-muted-foreground mt-1.5 text-[11px]">
-                  Verified verbatim · Hacker News · Pain 5/5 · Active Spend
+                  Sample quote · Hacker News · Pain 5/5 · Active Spend
                 </div>
               </blockquote>
               <Button asChild variant="outline" size="sm" className="w-full">
@@ -241,7 +243,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Live Proof Dossiers */}
+        {/* Example dossiers */}
         <FlagshipDossiersSection />
 
         {/* Bottom CTA */}

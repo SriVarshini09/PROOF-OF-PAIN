@@ -44,6 +44,7 @@ export interface AnonymizedTrackerStats {
 }
 
 export interface DossierViewData {
+  isExample?: boolean;
   dossier: Dossier;
   scan: Scan;
   product: Product;

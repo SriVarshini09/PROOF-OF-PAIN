@@ -6,7 +6,6 @@ import {
   ArrowRight,
   CheckCircle2,
   DollarSign,
-  ExternalLink,
   MessageSquarePlus,
   Quote,
   Sparkles,
@@ -93,9 +92,8 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
             Interactive Offline Demo · Zero Live API Calls
           </div>
           <p className="text-xs opacity-90">
-            Explore a complete deterministic Proof of Pain scan for a B2B SOC 2 compliance tool
-            (AuditPulse) including Budget-Proof Matrix, Pain Clusters, Homepage Copy Audit,
-            Competitor Graveyard, and Two-Mode Drafts.
+            This example uses simulated quotes, source activity and budget signals. It does not show
+            live or verified buyer demand.
           </p>
         </div>
         <Button asChild size="sm">
@@ -161,12 +159,14 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
 
       {activeTab === "homepage_audit" ? (
         <HomepageAuditTab
+          isExample
           audit={fixture.homepageAudit}
           evidenceById={evidenceById}
           isRunning={false}
         />
       ) : activeTab === "graveyard" ? (
         <CompetitorGraveyardTab
+          isExample
           competitors={fixture.competitors}
           evidence={fixture.evidence}
           outreachDrafts={fixture.outreachDrafts}
@@ -182,11 +182,11 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-5" />
-                  <span className="text-xl font-bold">Verdict: Go</span>
+                  <span className="text-xl font-bold">Example verdict: Go</span>
                 </div>
                 <p className="text-sm opacity-90">
-                  Strong 90-day buyer demand with verifiable commercial budget proof (≥20 strong
-                  matches and ≥5 with active spend or costly workaround).
+                  This sample meets the Go threshold: at least 20 strong matches, including 5 with
+                  active spend or costly workarounds.
                 </p>
               </div>
               <div className="flex items-center gap-6 text-sm">
@@ -266,15 +266,7 @@ export function DemoExplorer({ fixture }: { fixture: DemoScanFixture }) {
                           {SOURCE_LABELS[item.source] ?? item.source.replace(/_/g, " ")}
                         </Badge>
                       </div>
-                      <a
-                        href={item.canonicalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                      >
-                        Source link
-                        <ExternalLink className="size-3.5" />
-                      </a>
+                      <Badge variant="outline">Sample quote</Badge>
                     </div>
 
                     <blockquote className="border-primary/40 flex gap-2 border-l-2 pl-3 text-sm leading-relaxed">

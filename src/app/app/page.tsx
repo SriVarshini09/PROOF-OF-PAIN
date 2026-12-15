@@ -156,7 +156,6 @@ export default function CommandDashboardPage() {
     };
   }, []);
 
-  const latestScan = state.scans[0] ?? null;
   const completedScan =
     state.scans.find((s) => s.status === "completed" || Boolean(s.verdict)) ?? null;
   const dueFollowUps =
@@ -549,7 +548,7 @@ export default function CommandDashboardPage() {
                   <FileCheck2 className="size-4" />
                 </div>
                 <Badge variant="outline" className="whitespace-nowrap">
-                  {latestScan ? "Ready to publish" : "Flagship examples live"}
+                  {completedScan ? "Ready to publish" : "Sample dossiers"}
                 </Badge>
               </div>
               <CardTitle className="text-base">Validation Dossiers</CardTitle>
@@ -561,7 +560,7 @@ export default function CommandDashboardPage() {
             <CardContent className="flex flex-wrap items-center gap-2 pt-0">
               <Button asChild variant="outline" size="sm">
                 <Link href={dossierHref}>
-                  {completedScan ? "Publish from Latest Scan" : "View SOC 2 Flagship Dossier"}
+                  {completedScan ? "Publish from Latest Scan" : "View SOC 2 Example"}
                   <ArrowRight className="size-3.5" />
                 </Link>
               </Button>

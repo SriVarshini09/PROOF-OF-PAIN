@@ -125,7 +125,7 @@ Configure **either** Polar.sh or Paddle (both are supported by `src/lib/billing/
 ## 9. Vercel Deployment & Production Preflight
 
 1. Import `SriVarshini09/PROOF-OF-PAIN` into **Vercel** (Framework: Next.js).
-   - `vercel.json` configures `maxDuration: 300` on `/api/inngest` and `maxDuration: 60` on scan, draft, and PDF routes, plus security headers.
+   - `vercel.json` configures `maxDuration: 300` on `/api/inngest` and `maxDuration: 60` on scan, draft, and PDF routes, plus no-store caching for health checks. `next.config.ts` applies the global security headers on all hosts.
    - _Note:_ `maxDuration: 300` requires Vercel Pro (or Fluid Compute). On Hobby without Fluid Compute, adjust `maxDuration` to `60`.
 2. Add all environment variables above to **Vercel -> Settings -> Environment Variables (Production)**, including `NEXT_PUBLIC_APP_URL=https://<your-production-domain>`.
 3. Deploy to production, then sync Inngest (`https://<your-production-domain>/api/inngest`).
