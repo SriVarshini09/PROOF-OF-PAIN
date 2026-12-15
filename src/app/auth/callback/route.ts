@@ -12,8 +12,17 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
   const nextParam = searchParams.get("next") ?? "/app/history";
-  const safeNext =
-    nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/app/history";
+  let safeNext = "/app/history";
+  if (nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/\\")) {
+    try {
+      const resolved = new URL(nextParam, origin);
+      if (resolved.origin === origin) {
+        safeNext = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+      }
+    } catch {
+      safeNext = "/app/history";
+    }
+  }
 
   if (!code) {
     return NextResponse.redirect(new URL(`/auth/login?error=missing_code`, origin));

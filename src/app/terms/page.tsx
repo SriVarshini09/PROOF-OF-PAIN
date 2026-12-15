@@ -4,9 +4,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — Proof of Pain",
+  title: "Terms of Service",
   description:
     "Terms of Service for Proof of Pain, covering acceptable use, public non-social sources, draft-only outreach, and Merchant-of-Record billing.",
+  openGraph: {
+    title: "Terms of Service — Proof of Pain",
+    description:
+      "Terms of Service for Proof of Pain, covering acceptable use, public non-social sources, draft-only outreach, and Merchant-of-Record billing.",
+    url: "/terms",
+  },
+  twitter: {
+    card: "summary",
+    title: "Terms of Service — Proof of Pain",
+    description:
+      "Terms of Service for Proof of Pain covering acceptable use, public non-social sources, and billing.",
+  },
 };
 
 export default function TermsPage() {

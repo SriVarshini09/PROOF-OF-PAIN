@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, problemStatements, products, scans, workspaces } from "@/db";
+import { resolveActiveWorkspace } from "@/lib/auth";
 import {
   checkAndReserveDailyScanSlot,
   invalidateScanCache,
@@ -36,6 +37,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   }
 
   const db = getDb();
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+
   const [scanRow] = await db.select().from(scans).where(eq(scans.id, parsedId.data)).limit(1);
   if (!scanRow) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
@@ -48,6 +54,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     .limit(1);
   if (!productRow) {
     return NextResponse.json({ error: "Product not found for scan" }, { status: 404 });
+  }
+  if (productRow.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json({ error: "Not authorized to run this scan" }, { status: 403 });
   }
 
   const problems = await db
@@ -66,6 +75,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     const cacheLookup = await lookupCachedScan(productRow.canonicalUrl, {
       db,
       excludeScanId: scanRow.id,
+      workspaceId: productRow.workspaceId,
     });
     if (cacheLookup.hit) {
       return NextResponse.json(
@@ -80,7 +90,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       );
     }
   } else if (forceFresh && isCacheableCanonicalUrl(productRow.canonicalUrl)) {
-    await invalidateScanCache(productRow.canonicalUrl);
+    await invalidateScanCache(productRow.canonicalUrl, { workspaceId: productRow.workspaceId });
   }
 
   // Enforce global daily scan cap & AI spend ceiling before launching a fresh scan

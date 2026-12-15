@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { getDb, outreachDrafts } from "@/db";
+import { evidenceItems, getDb, outreachDrafts, products, scans } from "@/db";
+import { resolveActiveWorkspace } from "@/lib/auth";
 import { scrubPii } from "@/lib/compliance/piiScrubber";
 import { countWords } from "@/lib/pipeline/outreachDrafts";
 import { updateDraftRequestSchema, uuidParamSchema } from "@/lib/validation/scanSchemas";
@@ -34,6 +35,11 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }
 
   const db = getDb();
+  const workspaceCtx = await resolveActiveWorkspace(request, db);
+  if (!workspaceCtx.workspace) {
+    return NextResponse.json({ error: "Workspace session required" }, { status: 401 });
+  }
+
   const [existing] = await db
     .select()
     .from(outreachDrafts)
@@ -42,6 +48,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   if (!existing) {
     return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+  }
+
+  const [ownerRow] = await db
+    .select({ workspaceId: products.workspaceId })
+    .from(evidenceItems)
+    .innerJoin(scans, eq(evidenceItems.scanId, scans.id))
+    .innerJoin(products, eq(scans.productId, products.id))
+    .where(eq(evidenceItems.id, existing.evidenceItemId))
+    .limit(1);
+
+  if (!ownerRow || ownerRow.workspaceId !== workspaceCtx.workspace.id) {
+    return NextResponse.json({ error: "Not authorized to update this draft" }, { status: 403 });
   }
 
   const cleanBody = scrubPii(parsed.data.body).cleanText;
