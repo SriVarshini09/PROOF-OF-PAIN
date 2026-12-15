@@ -7,7 +7,6 @@ import {
   type BillingProvider,
 } from "@/lib/billing";
 import { getEnv } from "@/lib/env";
-import { getRedisClient } from "@/lib/services/redis";
 
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
@@ -47,25 +46,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON webhook payload" }, { status: 400 });
   }
 
-  const event = parseBillingWebhookEvent(payload, provider);
-  if (!event) {
-    return NextResponse.json({ received: true, ignored: true }, { status: 200 });
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return NextResponse.json({ error: "Invalid webhook payload" }, { status: 400 });
   }
 
-  const db = getDb();
-  const result = await processBillingWebhookEvent(db, event, {
-    redis: getRedisClient(),
-  });
-
-  return NextResponse.json(
-    {
-      received: true,
-      applied: result.applied,
-      duplicate: result.duplicate,
-      workspaceId: event.workspaceId,
-      planTier: event.planTier,
-      creditsGranted: result.applied ? event.creditsToGrant : 0,
-    },
-    { status: 200 }
-  );
+  try {
+    const event = parseBillingWebhookEvent(payload, provider, request.headers.get("webhook-id"));
+    if (!event) {
+      return NextResponse.json({ received: true, ignored: true });
+    }
+    const result = await processBillingWebhookEvent(getDb(), event);
+    return NextResponse.json(
+      {
+        received: true,
+        applied: result.applied,
+        duplicate: result.duplicate,
+        workspaceId: event.workspaceId,
+        planTier: result.workspace?.planTier,
+        creditsGranted: result.applied ? event.creditsToGrant : 0,
+      },
+      { status: 200 }
+    );
+  } catch {
+    return NextResponse.json({ error: "Billing unavailable; retry delivery" }, { status: 503 });
+  }
 }

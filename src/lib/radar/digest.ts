@@ -267,12 +267,16 @@ export interface SlackBlockKitPayload {
   blocks: Array<Record<string, unknown>>;
 }
 
+function slackText(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 export function buildSlackBlockKitPayload(
   digest: RadarDigest,
   appUrl = "https://proofofpain.com"
 ): SlackBlockKitPayload {
   const cadenceLabel = digest.cadence === "daily" ? "Daily" : "Weekly";
-  const fallbackText = `[${cadenceLabel} Pain Radar] ${digest.productName}: ${digest.topLeads.length} fresh leads, ${digest.competitorAlerts.length} competitor alerts`;
+  const fallbackText = `[${cadenceLabel} Pain Radar] ${slackText(digest.productName)}: ${digest.topLeads.length} fresh leads, ${digest.competitorAlerts.length} competitor alerts`;
 
   const blocks: Array<Record<string, unknown>> = [
     {
@@ -306,12 +310,15 @@ export function buildSlackBlockKitPayload(
   } else {
     for (let i = 0; i < digest.topLeads.length; i += 1) {
       const lead = digest.topLeads[i]!;
-      const budgetLine = lead.budgetQuote ? `\n_Budget proof:_ "${lead.budgetQuote}"` : "";
+      const budgetLine = lead.budgetQuote
+        ? `\n_Budget proof:_ "${slackText(lead.budgetQuote)}"`
+        : "";
       blocks.push({
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `*#${i + 1} · Rank ${lead.leadRank}/100* (\`${lead.source}\` · ${formatBudgetLabel(lead.budgetTier)})\n>"${lead.verifiedQuote}"${budgetLine}\n<${lead.canonicalUrl}|Open thread>`,
+          verbatim: true,
+          text: `*#${i + 1} · Rank ${lead.leadRank}/100* (\`${slackText(lead.source)}\` · ${formatBudgetLabel(lead.budgetTier)})\n>"${slackText(lead.verifiedQuote)}"${budgetLine}\n<${slackText(lead.canonicalUrl)}|Open thread>`,
         },
       });
     }
@@ -333,7 +340,8 @@ export function buildSlackBlockKitPayload(
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `*${tag}*${alert.competitorName ? ` (${alert.competitorName})` : ""}: "${alert.verifiedQuote}" — <${alert.canonicalUrl}|View>`,
+          verbatim: true,
+          text: `*${tag}*${alert.competitorName ? ` (${slackText(alert.competitorName)})` : ""}: "${slackText(alert.verifiedQuote)}" — <${slackText(alert.canonicalUrl)}|View>`,
         },
       });
     }

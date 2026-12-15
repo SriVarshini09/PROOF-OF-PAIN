@@ -23,7 +23,7 @@ export interface RadarDispatchOptions {
 }
 
 export async function sendRadarEmailViaResend(
-  params: { to: string; digest: RadarDigest },
+  params: { to: string; digest: RadarDigest; idempotencyKey?: string },
   options?: RadarDispatchOptions
 ): Promise<EmailDispatchResult> {
   const env = options?.env ? { ...getEnv(), ...options.env } : getEnv();
@@ -46,6 +46,7 @@ export async function sendRadarEmailViaResend(
       method: "POST",
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        ...(params.idempotencyKey && { "Idempotency-Key": params.idempotencyKey }),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -107,6 +108,7 @@ export async function sendRadarSlackWebhook(
   try {
     const res = await fetchImpl(validation.normalizedUrl, {
       method: "POST",
+      redirect: "error",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: controller.signal,

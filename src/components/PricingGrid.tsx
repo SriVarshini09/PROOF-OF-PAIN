@@ -34,6 +34,10 @@ export function PricingGrid() {
         error?: string;
       };
 
+      if (response.status === 401) {
+        router.push("/auth/login?next=/pricing");
+        return;
+      }
       if (!response.ok || !payload.checkoutUrl) {
         throw new Error(payload.error ?? "Unable to start checkout");
       }

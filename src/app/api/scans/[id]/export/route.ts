@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { evidenceItems, getDb, products, scans } from "@/db";
 import { resolveActiveWorkspace } from "@/lib/auth";
+import { getPlanEntitlements } from "@/lib/billing";
 import { formatScanAsCsv, formatScanAsMarkdown } from "@/lib/export/scanExport";
 import { exportFormatSchema, uuidParamSchema } from "@/lib/validation/scanSchemas";
 
@@ -69,7 +70,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     fundedCount: scanRow.fundedCount,
     completedAt: scanRow.completedAt,
     sourceHealth: scanRow.sourceHealthJson ?? {},
-    evidence: evidenceRows,
+    evidence: evidenceRows.slice(
+      0,
+      getPlanEntitlements(workspaceCtx.workspace.planTier).maxVisibleProofs ?? undefined
+    ),
   };
 
   const shortId = scanRow.id.slice(0, 8);

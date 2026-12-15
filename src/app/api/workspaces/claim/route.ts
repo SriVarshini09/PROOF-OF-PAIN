@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import {
-  claimAnonymousWorkspace,
+  claimWorkspace,
   getAuthenticatedUser,
   hashVisitorToken,
   readVisitorToken,
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   const visitorTokenHash = visitorToken ? hashVisitorToken(visitorToken) : null;
 
   const db = getDb();
-  const result = await claimAnonymousWorkspace(db, {
+  const result = await claimWorkspace(db, {
     userId: user.id,
     visitorTokenHash,
   });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { failScanAttempt } from "@/lib/pipeline/scanAttempt";
 import { z } from "zod";
 import { getDb, problemStatements, products, scans, workspaces } from "@/db";
 import { resolveActiveWorkspace } from "@/lib/auth";
@@ -59,6 +60,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json({ error: "Not authorized to run this scan" }, { status: 403 });
   }
 
+  if (
+    scanRow.status === "running" ||
+    scanRow.status === "queued" ||
+    (scanRow.status === "completed" && !forceFresh)
+  ) {
+    return NextResponse.json({
+      scanId: scanRow.id,
+      status: scanRow.status,
+      cached: scanRow.status === "completed",
+    });
+  }
+
   const problems = await db
     .select()
     .from(problemStatements)
@@ -71,7 +84,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   }
 
   // Check 24h canonical URL cache unless forceFresh is explicitly set
-  if (!forceFresh && isCacheableCanonicalUrl(productRow.canonicalUrl)) {
+  if (
+    scanRow.status === "draft" &&
+    !forceFresh &&
+    isCacheableCanonicalUrl(productRow.canonicalUrl)
+  ) {
     const cacheLookup = await lookupCachedScan(productRow.canonicalUrl, {
       db,
       excludeScanId: scanRow.id,
@@ -93,6 +110,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     await invalidateScanCache(productRow.canonicalUrl, { workspaceId: productRow.workspaceId });
   }
 
+  const freeRetry = scanRow.status === "partial";
+  const noCredits = () =>
+    NextResponse.json(
+      { error: "No scan credits remaining.", requiresUpgrade: true },
+      { status: 402 }
+    );
+  if (!freeRetry && workspaceCtx.workspace.creditsRemaining <= 0) return noCredits();
+
   // Enforce global daily scan cap & AI spend ceiling before launching a fresh scan
   const spendGuard = await checkAndReserveDailyScanSlot({ scanId: scanRow.id });
   if (!spendGuard.allowed) {
@@ -112,39 +137,81 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     );
   }
 
-  // Deduct 1 credit when launching a fresh non-partial scan (partial retries are always free)
-  const isFreePartialRetry = scanRow.status === "partial" || scanRow.isPartial;
-  if (!isFreePartialRetry && scanRow.status === "draft") {
-    await db
-      .update(workspaces)
-      .set({
-        creditsRemaining: sql`GREATEST(${workspaces.creditsRemaining} - 1, 0)`,
-      })
-      .where(eq(workspaces.id, productRow.workspaceId));
-  }
-
-  await db
-    .update(scans)
-    .set({
-      status: "queued",
-      isPartial: false,
-      verdict: null,
-      completedAt: null,
-    })
-    .where(eq(scans.id, scanRow.id));
-
-  const sent = await inngest.send({
-    name: "scan/run",
-    data: {
-      scanId: scanRow.id,
-      productId: productRow.id,
-      canonicalUrl: productRow.canonicalUrl,
-    },
+  const attemptId = crypto.randomUUID();
+  const queued = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(scans).where(eq(scans.id, scanRow.id)).for("update");
+    if (!current || current.status !== scanRow.status || current.attemptId !== scanRow.attemptId) {
+      return "conflict";
+    }
+    if (current.status === "completed") {
+      const [active] = await tx
+        .select({ id: scans.id })
+        .from(scans)
+        .where(
+          and(eq(scans.productId, productRow.id), inArray(scans.status, ["queued", "running"]))
+        )
+        .limit(1);
+      if (active) return "conflict";
+    }
+    if (!freeRetry) {
+      const [debit] = await tx
+        .update(workspaces)
+        .set({
+          creditsRemaining: sql`${workspaces.creditsRemaining} - 1`,
+        })
+        .where(and(eq(workspaces.id, productRow.workspaceId), gt(workspaces.creditsRemaining, 0)))
+        .returning({ id: workspaces.id });
+      if (!debit) return "empty";
+    }
+    if (current.status === "completed") {
+      const [fresh] = await tx
+        .insert(scans)
+        .values({ productId: productRow.id, status: "queued", attemptId })
+        .returning();
+      if (!fresh) throw new Error("Could not create fresh scan");
+      await tx.insert(problemStatements).values(
+        problems.map((p) => ({
+          scanId: fresh.id,
+          statement: p.statement,
+          searchPhrasesJson: p.searchPhrasesJson,
+          clonedFromId: p.id,
+        }))
+      );
+      return fresh;
+    }
+    const [updated] = await tx
+      .update(scans)
+      .set({ status: "queued", attemptId })
+      .where(eq(scans.id, current.id))
+      .returning();
+    if (!updated) throw new Error("Could not queue scan");
+    return updated;
   });
+  if (queued === "conflict")
+    return NextResponse.json(
+      { error: "Scan state changed. Refresh and try again." },
+      { status: 409 }
+    );
+  if (queued === "empty") return noCredits();
+
+  const data = {
+    scanId: queued.id,
+    productId: productRow.id,
+    canonicalUrl: productRow.canonicalUrl,
+    attemptId,
+    freeRetry,
+  };
+  let sent;
+  try {
+    sent = await inngest.send({ id: attemptId, name: "scan/run", data });
+  } catch {
+    await failScanAttempt(data, true);
+    return NextResponse.json({ error: "Unable to queue scan. Please try again." }, { status: 503 });
+  }
 
   return NextResponse.json(
     {
-      scanId: scanRow.id,
+      scanId: queued.id,
       status: "queued",
       cached: false,
       forceFresh,

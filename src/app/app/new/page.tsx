@@ -49,6 +49,7 @@ function NewScanForm() {
   });
   const [competitors, setCompetitors] = useState<CompetitorDraft[]>([]);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState(0);
   const [forceFresh, setForceFresh] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,10 +139,12 @@ function NewScanForm() {
       if (payload.cached) {
         router.push(`/app/search/${payload.scanId}?cached=1`);
       } else {
-        router.push(`/app/search/${payload.scanId}/problems`);
+        router.push(`/app/search/${payload.scanId}/problems${forceFresh ? "?fresh=1" : ""}`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to start scan");
+      setChallenge((current) => current + 1);
+      setTurnstileToken(null);
       setIsSubmitting(false);
     }
   };
@@ -364,7 +367,7 @@ function NewScanForm() {
           </div>
         </label>
 
-        <TurnstileWidget onToken={handleTurnstileToken} />
+        <TurnstileWidget key={challenge} onToken={handleTurnstileToken} />
 
         {error ? (
           <div

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import {
   attachSessionCookies,
-  claimAnonymousWorkspace,
+  claimWorkspace,
   clearSessionCookies,
   createSupabaseServerAuthClient,
   hashVisitorToken,
@@ -44,12 +44,15 @@ export async function POST(request: NextRequest) {
   let claimResult = null;
   try {
     const db = getDb();
-    claimResult = await claimAnonymousWorkspace(db, {
+    claimResult = await claimWorkspace(db, {
       userId: data.user.id,
       visitorTokenHash,
     });
   } catch {
-    // Allow login even if DB claim fails transiently
+    return NextResponse.json(
+      { error: "Workspace unavailable. Please retry sign-in." },
+      { status: 503 }
+    );
   }
 
   const response = NextResponse.json({

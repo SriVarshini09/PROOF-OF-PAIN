@@ -70,8 +70,14 @@ export const envSchema = z.object({
   // Billing (Polar / Paddle)
   POLAR_ACCESS_TOKEN: optionalString,
   POLAR_WEBHOOK_SECRET: optionalString,
+  POLAR_PRODUCT_STARTER: optionalString,
+  POLAR_PRODUCT_PRO: optionalString,
+  POLAR_PRODUCT_AGENCY: optionalString,
   PADDLE_API_KEY: optionalString,
   PADDLE_WEBHOOK_SECRET: optionalString,
+  PADDLE_PRICE_STARTER: optionalString,
+  PADDLE_PRICE_PRO: optionalString,
+  PADDLE_PRICE_AGENCY: optionalString,
 
   // Global Launch Spend & Daily Scan Guardrails
   GLOBAL_DAILY_SCAN_CAP: optionalString,
@@ -141,6 +147,17 @@ export function getServiceReadiness(env: AppEnv = getEnv()): ServiceReadiness {
     searchFallback: Boolean(env.TAVILY_API_KEY || env.BRAVE_SEARCH_API_KEY),
     urlReaderFallback: Boolean(env.FIRECRAWL_API_KEY || env.JINA_READER_API_KEY),
     resend: Boolean(env.RESEND_API_KEY),
-    billing: Boolean(env.POLAR_ACCESS_TOKEN || env.PADDLE_API_KEY),
+    billing: Boolean(
+      env.POLAR_ACCESS_TOKEN
+        ? env.POLAR_WEBHOOK_SECRET &&
+            env.POLAR_PRODUCT_STARTER &&
+            env.POLAR_PRODUCT_PRO &&
+            env.POLAR_PRODUCT_AGENCY
+        : env.PADDLE_API_KEY &&
+            env.PADDLE_WEBHOOK_SECRET &&
+            env.PADDLE_PRICE_STARTER &&
+            env.PADDLE_PRICE_PRO &&
+            env.PADDLE_PRICE_AGENCY
+    ),
   };
 }

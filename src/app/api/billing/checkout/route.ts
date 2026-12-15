@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { attachVisitorCookie, ensureActiveWorkspace } from "@/lib/auth";
+import { resolveActiveWorkspace } from "@/lib/auth";
 import { createCheckoutSession } from "@/lib/billing";
 import { getAppOrigin } from "@/lib/seo";
 
@@ -58,37 +58,30 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let workspaceId = "anonymous-preview";
-  let userEmail: string | null = null;
-  let newVisitorToken: string | null = null;
-
   try {
-    const db = getDb();
-    const ctx = await ensureActiveWorkspace(request, db);
-    workspaceId = ctx.workspace.id;
-    userEmail = ctx.user?.email ?? null;
-    if (ctx.isNewVisitor && ctx.visitorToken) {
-      newVisitorToken = ctx.visitorToken;
+    const { user, workspace } = await resolveActiveWorkspace(request, getDb());
+    if (!user || !workspace || workspace.ownerUserId !== user.id) {
+      return NextResponse.json(
+        { error: "Sign in to your workspace before checkout." },
+        { status: 401 }
+      );
     }
-  } catch {
-    // Allow compile-safe stub checkout even when DATABASE_URL is absent in local preview
-  }
-
-  try {
+    if (parsed.data.planTier !== "starter" && ["agency", "pro"].includes(workspace.planTier)) {
+      return NextResponse.json(
+        { error: "Manage your existing subscription with your billing provider." },
+        { status: 409 }
+      );
+    }
     const session = await createCheckoutSession({
       planTier: parsed.data.planTier,
-      workspaceId,
-      userEmail,
+      workspaceId: workspace.id,
+      userEmail: user.email,
       successUrl:
         parsed.data.successUrl ?? `${appOrigin}/app/history?upgraded=${parsed.data.planTier}`,
       cancelUrl: parsed.data.cancelUrl ?? `${appOrigin}/pricing`,
     });
 
-    const response = NextResponse.json(session, { status: 200 });
-    if (newVisitorToken) {
-      attachVisitorCookie(response, newVisitorToken);
-    }
-    return response;
+    return NextResponse.json(session);
   } catch {
     return NextResponse.json(
       { error: "Unable to create checkout session. Please try again." },

@@ -1,4 +1,5 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { failScanAttempt } from "@/lib/pipeline/scanAttempt";
 import {
   competitors,
   conversations,
@@ -73,6 +74,10 @@ export const scanRunFunction = inngest.createFunction(
     id: "scan-run-workflow",
     name: "Run Proof of Pain Scan",
     retries: 2,
+    onFailure: async ({ event }) => {
+      const parsed = scanRunEventDataSchema.safeParse(event.data.event.data);
+      if (parsed.success) await failScanAttempt(parsed.data);
+    },
     concurrency: {
       limit: 5,
     },
@@ -113,11 +118,23 @@ export const scanRunFunction = inngest.createFunction(
           .where(eq(conversations.workspaceId, productRow.workspaceId)),
       ]);
 
-      await db.update(scans).set({ status: "running" }).where(eq(scans.id, scanRow.id));
+      const [started] = await db
+        .update(scans)
+        .set({ status: "running" })
+        .where(
+          and(
+            eq(scans.id, scanRow.id),
+            eq(scans.status, "queued"),
+            payload.attemptId ? eq(scans.attemptId, payload.attemptId) : isNull(scans.attemptId)
+          )
+        )
+        .returning({ id: scans.id });
+      if (!started) return null;
 
       return {
         scanId: scanRow.id,
         productId: productRow.id,
+        workspaceId: productRow.workspaceId,
         productName: productRow.name,
         rawHomepageMd: productRow.rawHomepageMd,
         icp: productRow.inferredIcpJson,
@@ -135,6 +152,8 @@ export const scanRunFunction = inngest.createFunction(
         })),
       };
     });
+
+    if (!context) return { skipped: true };
 
     // Step A: Parallel fault-tolerant source fetchers + persist source_health_json
     const fetched = await step.run("step-a-fetch-sources", async () => {
@@ -406,7 +425,11 @@ export const scanRunFunction = inngest.createFunction(
 
       if (!finalVerdict.isPartial && payload.canonicalUrl) {
         await writeScanCache(
-          { scanId: context.scanId, canonicalUrl: payload.canonicalUrl },
+          {
+            scanId: context.scanId,
+            canonicalUrl: payload.canonicalUrl,
+            workspaceId: context.workspaceId,
+          },
           { db }
         );
       }

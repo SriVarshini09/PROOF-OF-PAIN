@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import {
   attachSessionCookies,
-  claimAnonymousWorkspace,
+  claimWorkspace,
   createSupabaseServerAuthClient,
   hashVisitorToken,
   readVisitorToken,
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(`/auth/login?error=missing_code`, origin));
   }
 
-  const client = createSupabaseServerAuthClient();
+  const client = createSupabaseServerAuthClient(request);
   if (!client) {
     return NextResponse.redirect(new URL(`/auth/login?error=auth_unconfigured`, origin));
   }
@@ -45,18 +45,23 @@ export async function GET(request: NextRequest) {
 
   try {
     const db = getDb();
-    await claimAnonymousWorkspace(db, {
+    await claimWorkspace(db, {
       userId: data.user.id,
       visitorTokenHash,
     });
   } catch {
-    // Non-fatal: workspace can also be claimed via POST /api/workspaces/claim
+    return NextResponse.redirect(new URL("/auth/login?error=workspace_unavailable", origin));
   }
 
   const response = NextResponse.redirect(new URL(safeNext, origin));
+  for (const cookie of request.cookies.getAll()) {
+    if (cookie.name.startsWith("pop-login-") && cookie.name.endsWith("-code-verifier"))
+      response.cookies.delete(cookie.name);
+  }
   attachSessionCookies(response, {
     accessToken: data.session.access_token,
     refreshToken: data.session.refresh_token,
+    expiresIn: data.session.expires_in,
   });
 
   return response;

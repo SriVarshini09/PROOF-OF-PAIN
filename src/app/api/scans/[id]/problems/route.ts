@@ -56,44 +56,53 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     return NextResponse.json({ error: "Not authorized to modify this scan" }, { status: 403 });
   }
 
-  let updatedIcp: InferredIcp | null = productRow.inferredIcpJson;
-  if (parsed.data.icp || parsed.data.tone) {
-    const baseIcp: InferredIcp = parsed.data.icp ??
-      productRow.inferredIcpJson ?? {
-        targetRole: "",
-        companySize: "",
-        category: "",
-        coreValueProp: "",
-        painHypotheses: [],
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ status: scans.status })
+      .from(scans)
+      .where(eq(scans.id, scanRow.id))
+      .for("update");
+    if (current?.status !== "draft")
+      return NextResponse.json({ error: "Only draft scans can be edited." }, { status: 409 });
+    let updatedIcp: InferredIcp | null = productRow.inferredIcpJson;
+    if (parsed.data.icp || parsed.data.tone) {
+      const baseIcp: InferredIcp = parsed.data.icp ??
+        productRow.inferredIcpJson ?? {
+          targetRole: "",
+          companySize: "",
+          category: "",
+          coreValueProp: "",
+          painHypotheses: [],
+        };
+
+      updatedIcp = {
+        ...baseIcp,
+        ...(parsed.data.tone ? { outreachTone: parsed.data.tone } : {}),
       };
 
-    updatedIcp = {
-      ...baseIcp,
-      ...(parsed.data.tone ? { outreachTone: parsed.data.tone } : {}),
-    };
+      await tx
+        .update(products)
+        .set({ inferredIcpJson: updatedIcp })
+        .where(eq(products.id, productRow.id));
+    }
 
-    await db
-      .update(products)
-      .set({ inferredIcpJson: updatedIcp })
-      .where(eq(products.id, productRow.id));
-  }
+    await tx.delete(problemStatements).where(eq(problemStatements.scanId, scanRow.id));
 
-  await db.delete(problemStatements).where(eq(problemStatements.scanId, scanRow.id));
+    const insertedProblems = await tx
+      .insert(problemStatements)
+      .values(
+        parsed.data.problems.map((problem) => ({
+          scanId: scanRow.id,
+          statement: problem.statement,
+          searchPhrasesJson: problem.searchPhrases,
+        }))
+      )
+      .returning();
 
-  const insertedProblems = await db
-    .insert(problemStatements)
-    .values(
-      parsed.data.problems.map((problem) => ({
-        scanId: scanRow.id,
-        statement: problem.statement,
-        searchPhrasesJson: problem.searchPhrases,
-      }))
-    )
-    .returning();
-
-  return NextResponse.json({
-    scanId: scanRow.id,
-    icp: updatedIcp,
-    problemStatements: insertedProblems,
+    return NextResponse.json({
+      scanId: scanRow.id,
+      icp: updatedIcp,
+      problemStatements: insertedProblems,
+    });
   });
 }

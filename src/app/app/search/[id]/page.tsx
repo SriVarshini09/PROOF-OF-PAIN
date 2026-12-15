@@ -2,6 +2,7 @@
 
 import { use, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Download,
   ExternalLink,
@@ -91,6 +92,7 @@ export default function ScanResultsPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const { id: scanId } = use(params);
+  const router = useRouter();
   const { tab: initialTabParam } = use(searchParams);
   const {
     scan,
@@ -104,6 +106,7 @@ export default function ScanResultsPage({
     dossier,
     workspacePlanTier,
     matrix,
+    hiddenCopyAuditCount,
     isLoading,
     error,
     streamMode,
@@ -125,6 +128,7 @@ export default function ScanResultsPage({
   const [intentFilter, setIntentFilter] = useState<string>("all");
   const [minPain, setMinPain] = useState<number>(1);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [openDraftId, setOpenDraftId] = useState<string | null>(null);
   const [trackingId, setTrackingId] = useState<string | null>(null);
 
@@ -178,13 +182,22 @@ export default function ScanResultsPage({
 
   const handleRetryScan = async (forceFresh = false) => {
     setIsRetrying(true);
+    setRetryError(null);
     try {
-      await fetch(`/api/scans/${encodeURIComponent(scanId)}/run`, {
+      const response = await fetch(`/api/scans/${encodeURIComponent(scanId)}/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ forceFresh }),
       });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Unable to queue scan.");
+      if (result.scanId !== scanId) {
+        router.push(`/app/search/${encodeURIComponent(result.scanId)}`);
+        return;
+      }
       await refresh();
+    } catch (err) {
+      setRetryError(err instanceof Error ? err.message : "Unable to queue scan.");
     } finally {
       setIsRetrying(false);
     }
@@ -239,6 +252,11 @@ export default function ScanResultsPage({
 
   return (
     <div className="space-y-6">
+      {retryError ? (
+        <p role="alert">{retryError}</p>
+      ) : scan.status === "failed" ? (
+        <p role="alert">Scan failed. Your credit was restored. Try again.</p>
+      ) : null}
       {/* Header & Export Actions */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
@@ -271,9 +289,11 @@ export default function ScanResultsPage({
             <RefreshCw className={`size-4 ${isRetrying ? "animate-spin" : ""}`} />
             Force Fresh Scan
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/app/search/${scanId}/problems`}>Edit Problems</Link>
-          </Button>
+          {scan.status === "draft" ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/app/search/${scanId}/problems`}>Edit Problems</Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline" size="sm">
             <a href={`/api/scans/${scanId}/export?format=csv`}>
               <Download className="size-4" />
@@ -351,8 +371,8 @@ export default function ScanResultsPage({
                 <Lock className="size-4 shrink-0" />
                 <span>
                   <strong>Free Plan Preview:</strong> Showing 1 headline rewrite &amp; 1 mismatch.
-                  Unlock {gatedView.hiddenCopyAuditCount} additional quote-cited rewrites,
-                  mismatches, and incumbent objections with Validation Pack ($29).
+                  Unlock {hiddenCopyAuditCount} additional quote-cited rewrites, mismatches, and
+                  incumbent objections with Validation Pack ($29).
                 </span>
               </div>
               <Button asChild size="sm" variant="outline">
@@ -663,13 +683,13 @@ export default function ScanResultsPage({
                 );
               })
             )}
-            {gatedView.isEvidenceGated ? (
+            {matrix.total > evidence.length ? (
               <Card className="border-amber-300 bg-amber-50/70">
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 py-5">
                   <div className="space-y-1 text-amber-950">
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <Lock className="size-4" />
-                      {gatedView.hiddenEvidenceCount} more verified buyer proofs available
+                      {matrix.total - evidence.length} more verified buyer proofs available
                     </div>
                     <p className="text-xs opacity-90">
                       Free plan shows the full deterministic verdict plus your top 5 ranked proofs.

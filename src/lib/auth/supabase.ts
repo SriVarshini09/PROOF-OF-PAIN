@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 import { getEnv } from "@/lib/env";
+import { VISITOR_COOKIE_NAME } from "./visitor";
 
 export const ACCESS_TOKEN_COOKIE = "pop_sb_access_token";
 export const REFRESH_TOKEN_COOKIE = "pop_sb_refresh_token";
@@ -16,7 +17,7 @@ export function isSupabaseAuthConfigured(): boolean {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 }
 
-export function createSupabaseServerAuthClient(): SupabaseClient | null {
+export function createSupabaseServerAuthClient(request?: NextRequest): SupabaseClient | null {
   const env = getEnv();
   if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return null;
@@ -24,7 +25,17 @@ export function createSupabaseServerAuthClient(): SupabaseClient | null {
 
   return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: {
-      persistSession: false,
+      flowType: "pkce",
+      storageKey: "pop-login",
+      persistSession: Boolean(request),
+      storage: request
+        ? {
+            getItem: (key) =>
+              key.endsWith("-code-verifier") ? (request.cookies.get(key)?.value ?? null) : null,
+            setItem: () => {},
+            removeItem: () => {},
+          }
+        : undefined,
       autoRefreshToken: false,
     },
   });
@@ -71,7 +82,7 @@ export async function getAuthenticatedUser(
 
 export function attachSessionCookies(
   response: NextResponse,
-  tokens: { accessToken: string; refreshToken?: string | null }
+  tokens: { accessToken: string; refreshToken?: string | null; expiresIn?: number }
 ): void {
   const cookieBase = {
     httpOnly: true,
@@ -81,9 +92,15 @@ export function attachSessionCookies(
     maxAge: SESSION_MAX_AGE_SECONDS,
   };
 
-  response.cookies.set(ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieBase);
+  response.cookies.set(ACCESS_TOKEN_COOKIE, tokens.accessToken, {
+    ...cookieBase,
+    maxAge: tokens.expiresIn ? Math.max(1, tokens.expiresIn - 30) : SESSION_MAX_AGE_SECONDS,
+  });
+  response.cookies.delete(VISITOR_COOKIE_NAME);
   if (tokens.refreshToken) {
     response.cookies.set(REFRESH_TOKEN_COOKIE, tokens.refreshToken, cookieBase);
+  } else {
+    response.cookies.delete(REFRESH_TOKEN_COOKIE);
   }
 }
 
