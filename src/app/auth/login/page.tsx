@@ -93,7 +93,7 @@ function LoginForm() {
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12">
       <div className="mb-6 text-center">
         <Link href="/" className="inline-flex items-center gap-2 font-semibold tracking-tight">
-          <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-md text-xs font-bold">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 via-violet-600 to-teal-500 text-xs font-extrabold text-white shadow-xs">
             PP
           </span>
           <span className="text-lg">Proof of Pain</span>

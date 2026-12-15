@@ -16,6 +16,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import { DemandDetectiveMascot } from "@/components/DemandDetectiveMascot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -180,11 +181,13 @@ export default function CommandDashboardPage() {
     : "/dossier/soc2-automation";
 
   return (
-    <div className="space-y-8">
+    <div className="animate-fade-up space-y-8">
       {/* Page Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <Badge variant="secondary">Command Dashboard</Badge>
+          <Badge variant="secondary" className="border-indigo-200 bg-indigo-50 text-indigo-700">
+            Command Dashboard
+          </Badge>
           <h1 className="text-3xl font-bold tracking-tight">Welcome to Proof of Pain</h1>
           <p className="text-muted-foreground text-sm">
             Everything you need to verify commercial demand, fix positioning, and convert public
@@ -193,8 +196,11 @@ export default function CommandDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="gap-1.5 px-3 py-1.5 text-xs">
-            <span>{state.planName}</span>
+          <Badge
+            variant="outline"
+            className="gap-1.5 border-indigo-200 bg-white px-3 py-1.5 text-xs"
+          >
+            <span className="font-semibold text-indigo-700">{state.planName}</span>
             <span>·</span>
             <span className="tabular-nums">
               {state.workspace?.creditsRemaining ?? 1} credit
@@ -212,68 +218,86 @@ export default function CommandDashboardPage() {
 
       {/* Dynamic "What to Do Next" Hero Action Card */}
       {isLoading ? (
-        <Card className="border-primary/20 bg-secondary/30">
+        <Card className="border-indigo-200/70 bg-white/90">
           <CardContent className="text-muted-foreground flex items-center justify-center gap-2 py-10 text-sm">
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 animate-spin text-indigo-600" />
             Checking your workspace state…
           </CardContent>
         </Card>
       ) : heroMode === "follow_ups" ? (
-        <Card className="border-amber-300 bg-amber-50/70">
-          <CardHeader className="space-y-2">
-            <Badge className="w-fit bg-amber-600 text-white hover:bg-amber-600">
-              <Clock className="mr-1 size-3.5" />
-              What to Do Next · Follow-ups Due
-            </Badge>
-            <CardTitle className="text-2xl text-amber-950">
-              {dueFollowUps} follow-up{dueFollowUps === 1 ? "" : "s"} due today
-            </CardTitle>
-            <CardDescription className="text-sm text-amber-900">
-              You have warm buyer threads waiting for a 4-day check-in. Timely follow-ups are where
-              most booked calls happen.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-3">
-            <Button asChild size="lg">
-              <Link href="/app/tracker">
-                Open Conversation Tracker
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href="/app/new">Start New Scan</Link>
-            </Button>
+        <Card className="border-amber-300 bg-gradient-to-br from-amber-50 via-white to-orange-50/70 shadow-sm">
+          <CardContent className="flex flex-col justify-between gap-6 p-6 lg:flex-row lg:items-center">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Badge className="w-fit bg-amber-600 text-white hover:bg-amber-600">
+                  <Clock className="mr-1 size-3.5" />
+                  What to Do Next · Follow-ups Due
+                </Badge>
+                <h2 className="text-2xl font-bold tracking-tight text-amber-950">
+                  {dueFollowUps} follow-up{dueFollowUps === 1 ? "" : "s"} due today
+                </h2>
+                <p className="max-w-xl text-sm text-amber-900">
+                  You have warm buyer threads waiting for a 4-day check-in. Timely follow-ups are
+                  where most booked calls happen.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button asChild size="lg">
+                  <Link href="/app/tracker">
+                    Open Conversation Tracker
+                    <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="bg-white">
+                  <Link href="/app/new">Start New Scan</Link>
+                </Button>
+              </div>
+            </div>
+            <DemandDetectiveMascot
+              mood="alert"
+              size="lg"
+              speech="Quick check-in time — warm buyers are waiting!"
+            />
           </CardContent>
         </Card>
       ) : heroMode === "verdict_ready" && completedScan ? (
-        <Card className="border-emerald-300 bg-emerald-50/60">
+        <Card className="border-emerald-300 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/70 shadow-sm">
           <CardHeader className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-                <CheckCircle2 className="mr-1 size-3.5" />
-                What to Do Next · Verdict:{" "}
-                {completedScan.verdict
-                  ? (VERDICT_LABELS[completedScan.verdict] ?? completedScan.verdict)
-                  : "Ready"}
-              </Badge>
-              <span className="text-muted-foreground text-xs">
-                Latest scan: {completedScan.productName} ({completedScan.strongCount} strong ·{" "}
-                {completedScan.fundedCount} budget proofs)
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                    <CheckCircle2 className="mr-1 size-3.5" />
+                    What to Do Next · Verdict:{" "}
+                    {completedScan.verdict
+                      ? (VERDICT_LABELS[completedScan.verdict] ?? completedScan.verdict)
+                      : "Ready"}
+                  </Badge>
+                  <span className="text-muted-foreground text-xs">
+                    Latest scan: {completedScan.productName} ({completedScan.strongCount} strong ·{" "}
+                    {completedScan.fundedCount} budget proofs)
+                  </span>
+                </div>
+                <CardTitle className="text-2xl text-emerald-950">
+                  Your verdict is ready — here&apos;s your next 3 moves
+                </CardTitle>
+                <CardDescription className="text-sm text-emerald-900">
+                  Turn your verified quotes into sharper homepage copy, real buyer replies, and a
+                  shareable proof link.
+                </CardDescription>
+              </div>
+              <DemandDetectiveMascot
+                mood="celebrating"
+                size="md"
+                speech="Demand proof locked in! Pick your next move."
+              />
             </div>
-            <CardTitle className="text-2xl text-emerald-950">
-              Your verdict is ready — here&apos;s your next 3 moves
-            </CardTitle>
-            <CardDescription className="text-sm text-emerald-900">
-              Turn your verified quotes into sharper homepage copy, real buyer replies, and a
-              shareable proof link.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Link
                 href={`/app/search/${completedScan.scanId}`}
-                className="bg-background hover:border-primary/50 flex items-center justify-between gap-3 rounded-lg border p-3 text-xs transition"
+                className="card-interactive flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-white p-3 text-xs"
               >
                 <div className="flex items-center gap-2.5">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-800">
@@ -285,10 +309,10 @@ export default function CommandDashboardPage() {
               </Link>
               <Link
                 href={`/app/search/${completedScan.scanId}?tab=homepage_audit`}
-                className="bg-background hover:border-primary/50 flex items-center justify-between gap-3 rounded-lg border p-3 text-xs transition"
+                className="card-interactive flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-white p-3 text-xs"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-800">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-violet-100 font-bold text-violet-800">
                     2
                   </span>
                   <span className="font-medium">Apply Homepage Copy Rewrites</span>
@@ -297,10 +321,10 @@ export default function CommandDashboardPage() {
               </Link>
               <Link
                 href="/app/tracker"
-                className="bg-background hover:border-primary/50 flex items-center justify-between gap-3 rounded-lg border p-3 text-xs transition"
+                className="card-interactive flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-white p-3 text-xs"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-800">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sky-100 font-bold text-sky-800">
                     3
                   </span>
                   <span className="font-medium">Send &amp; Track 3 Helpful Replies</span>
@@ -309,10 +333,10 @@ export default function CommandDashboardPage() {
               </Link>
               <Link
                 href={`/app/search/${completedScan.scanId}`}
-                className="bg-background hover:border-primary/50 flex items-center justify-between gap-3 rounded-lg border p-3 text-xs transition"
+                className="card-interactive flex items-center justify-between gap-3 rounded-lg border border-emerald-200/80 bg-white p-3 text-xs"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-800">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-100 font-bold text-amber-800">
                     4
                   </span>
                   <span className="font-medium">Share Validation Dossier</span>
@@ -323,80 +347,107 @@ export default function CommandDashboardPage() {
           </CardContent>
         </Card>
       ) : heroMode === "radar_upsell" ? (
-        <Card className="border-indigo-200 bg-indigo-50/60">
-          <CardHeader className="space-y-2">
-            <Badge className="w-fit bg-indigo-600 text-white hover:bg-indigo-600">
-              <Bell className="mr-1 size-3.5" />
-              What to Do Next · Automate Discovery
-            </Badge>
-            <CardTitle className="text-2xl text-indigo-950">Turn on Weekly Pain Radar</CardTitle>
-            <CardDescription className="text-sm text-indigo-900">
-              You&apos;ve validated demand and started outreach. Automate a 7-day digest of fresh
-              high-budget buyer threads and Competitor Graveyard alerts via email or Slack.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-3">
-            <Button asChild size="lg">
-              <Link href="/app/radar">
-                Configure Weekly Radar
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href="/app/new">Run Another Scan</Link>
-            </Button>
+        <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/80 shadow-sm">
+          <CardContent className="flex flex-col justify-between gap-6 p-6 lg:flex-row lg:items-center">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Badge className="w-fit bg-indigo-600 text-white hover:bg-indigo-600">
+                  <Bell className="mr-1 size-3.5" />
+                  What to Do Next · Automate Discovery
+                </Badge>
+                <h2 className="text-2xl font-bold tracking-tight text-indigo-950">
+                  Turn on Weekly Pain Radar
+                </h2>
+                <p className="max-w-xl text-sm text-indigo-900">
+                  You&apos;ve validated demand and started outreach. Automate a 7-day digest of
+                  fresh high-budget buyer threads and Competitor Graveyard alerts via email or
+                  Slack.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button asChild size="lg">
+                  <Link href="/app/radar">
+                    Configure Weekly Radar
+                    <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="bg-white">
+                  <Link href="/app/new">Run Another Scan</Link>
+                </Button>
+              </div>
+            </div>
+            <DemandDetectiveMascot
+              mood="searching"
+              size="lg"
+              speech="I can patrol fresh buyer threads every week for you."
+            />
           </CardContent>
         </Card>
       ) : (
-        <Card className="border-primary/25 via-background to-secondary/40 bg-gradient-to-br from-emerald-50/60">
-          <CardHeader className="space-y-2">
-            <Badge className="w-fit bg-emerald-600 text-white hover:bg-emerald-600">
-              <Sparkles className="mr-1 size-3.5" />
-              What to Do Next · Step 1
-            </Badge>
-            <CardTitle className="text-2xl sm:text-3xl">
-              Run your first 30-second demand scan
-            </CardTitle>
-            <CardDescription className="max-w-2xl text-sm">
-              Paste your product URL or plain-English idea. We extract your ICP, scan strictly
-              public non-social buyer venues from the last 90 days, lock every quote verbatim, and
-              output a deterministic Go / Maybe / Rethink verdict.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild size="lg" className="w-full sm:w-auto">
-                <Link href="/app/new">
-                  Start New Scan
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
-                <Link href="/demo">
-                  <PlayCircle className="size-4" />
-                  Explore Sample Scan
-                </Link>
-              </Button>
+        <Card className="overflow-hidden border-indigo-200/90 bg-gradient-to-br from-indigo-50/80 via-white to-teal-50/80 shadow-sm">
+          <CardContent className="space-y-6 p-6 sm:p-8">
+            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+              <div className="space-y-3">
+                <Badge className="w-fit bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
+                  <Sparkles className="mr-1 size-3.5" />
+                  What to Do Next · Step 1
+                </Badge>
+                <h2 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                  Run your first 30-second demand scan
+                </h2>
+                <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">
+                  Paste your product URL or plain-English idea. We extract your ICP, scan strictly
+                  public non-social buyer venues from the last 90 days, lock every quote verbatim,
+                  and output a deterministic Go / Maybe / Rethink verdict.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button asChild size="lg" className="w-full sm:w-auto">
+                    <Link href="/app/new">
+                      Start New Scan
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="lg"
+                    className="w-full bg-white/95 sm:w-auto"
+                  >
+                    <Link href="/demo">
+                      <PlayCircle className="size-4 text-indigo-600" />
+                      Explore Sample Scan
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex justify-center lg:justify-end">
+                <DemandDetectiveMascot
+                  mood="guiding"
+                  size="lg"
+                  speech="Paste your URL and I'll hunt down funded buyer pain in 30s!"
+                />
+              </div>
             </div>
 
-            <div className="grid gap-2 text-xs sm:grid-cols-3">
-              <div className="bg-background/90 flex items-center gap-2 rounded-lg border px-3 py-2">
-                <span className="bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold">
+            <div className="grid gap-2.5 text-xs sm:grid-cols-3">
+              <div className="flex items-center gap-2.5 rounded-xl border border-indigo-200/80 bg-white/95 px-3.5 py-2.5 shadow-2xs">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-bold text-white">
                   1
                 </span>
-                <span className="font-medium">Paste URL or description</span>
+                <span className="font-semibold text-slate-900">Paste URL or description</span>
               </div>
-              <div className="bg-background/90 flex items-center gap-2 rounded-lg border px-3 py-2">
-                <span className="bg-secondary text-foreground flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold">
+              <div className="flex items-center gap-2.5 rounded-xl border border-violet-200/70 bg-white/90 px-3.5 py-2.5">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-violet-100 text-[11px] font-bold text-violet-700">
                   2
                 </span>
-                <span className="font-medium">Review ICP &amp; problems</span>
+                <span className="font-medium text-slate-800">Review ICP &amp; problems</span>
               </div>
-              <div className="bg-background/90 flex items-center gap-2 rounded-lg border px-3 py-2">
-                <span className="bg-secondary text-foreground flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold">
+              <div className="flex items-center gap-2.5 rounded-xl border border-teal-200/70 bg-white/90 px-3.5 py-2.5">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-teal-100 text-[11px] font-bold text-teal-800">
                   3
                 </span>
-                <span className="font-medium">Get Verdict + Outreach Drafts</span>
+                <span className="font-medium text-slate-800">Get Verdict + Outreach Drafts</span>
               </div>
             </div>
           </CardContent>
@@ -423,13 +474,16 @@ export default function CommandDashboardPage() {
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* 1. Demand Scans */}
-          <Card className="flex flex-col justify-between">
+          <Card className="card-interactive flex flex-col justify-between border-t-2 border-t-indigo-500 bg-white/95">
             <CardHeader className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="bg-secondary flex size-9 items-center justify-center rounded-lg">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
                   <Search className="size-4" />
                 </div>
-                <Badge variant="secondary" className="whitespace-nowrap">
+                <Badge
+                  variant="secondary"
+                  className="bg-indigo-50 whitespace-nowrap text-indigo-700"
+                >
                   {state.scans.length} scan{state.scans.length === 1 ? "" : "s"}
                 </Badge>
               </div>
@@ -453,13 +507,16 @@ export default function CommandDashboardPage() {
           </Card>
 
           {/* 2. Homepage Copy Audit */}
-          <Card className="flex flex-col justify-between">
+          <Card className="card-interactive flex flex-col justify-between border-t-2 border-t-violet-500 bg-white/95">
             <CardHeader className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="bg-secondary flex size-9 items-center justify-center rounded-lg">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
                   <Sparkles className="size-4" />
                 </div>
-                <Badge variant="outline" className="whitespace-nowrap">
+                <Badge
+                  variant="outline"
+                  className="border-violet-200 whitespace-nowrap text-violet-700"
+                >
                   {completedScan ? "Ready on latest scan" : "Demo available"}
                 </Badge>
               </div>
@@ -480,15 +537,19 @@ export default function CommandDashboardPage() {
           </Card>
 
           {/* 3. Outreach & Tracker */}
-          <Card className="flex flex-col justify-between">
+          <Card className="card-interactive flex flex-col justify-between border-t-2 border-t-sky-500 bg-white/95">
             <CardHeader className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="bg-secondary flex size-9 items-center justify-center rounded-lg">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
                   <MessageSquareText className="size-4" />
                 </div>
                 <Badge
                   variant={dueFollowUps > 0 ? "destructive" : "secondary"}
-                  className="whitespace-nowrap tabular-nums"
+                  className={
+                    dueFollowUps > 0
+                      ? "whitespace-nowrap tabular-nums"
+                      : "bg-sky-50 whitespace-nowrap text-sky-800 tabular-nums"
+                  }
                 >
                   {dueFollowUps > 0
                     ? `${dueFollowUps} due`
@@ -512,13 +573,16 @@ export default function CommandDashboardPage() {
           </Card>
 
           {/* 4. Weekly Pain & Competitor Radar */}
-          <Card className="flex flex-col justify-between">
+          <Card className="card-interactive flex flex-col justify-between border-t-2 border-t-emerald-500 bg-white/95">
             <CardHeader className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="bg-secondary flex size-9 items-center justify-center rounded-lg">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
                   <Radar className="size-4" />
                 </div>
-                <Badge variant="secondary" className="whitespace-nowrap">
+                <Badge
+                  variant="secondary"
+                  className="bg-emerald-50 whitespace-nowrap text-emerald-800"
+                >
                   {state.radarSchedulesCount > 0
                     ? `${state.radarSchedulesCount} active`
                     : "0 active"}
@@ -541,13 +605,16 @@ export default function CommandDashboardPage() {
           </Card>
 
           {/* 5. Validation Dossiers */}
-          <Card className="flex flex-col justify-between md:col-span-2 lg:col-span-2">
+          <Card className="card-interactive flex flex-col justify-between border-t-2 border-t-amber-500 bg-white/95 md:col-span-2 lg:col-span-2">
             <CardHeader className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="bg-secondary flex size-9 items-center justify-center rounded-lg">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
                   <FileCheck2 className="size-4" />
                 </div>
-                <Badge variant="outline" className="whitespace-nowrap">
+                <Badge
+                  variant="outline"
+                  className="border-amber-200 whitespace-nowrap text-amber-800"
+                >
                   {completedScan ? "Ready to publish" : "Sample dossiers"}
                 </Badge>
               </div>

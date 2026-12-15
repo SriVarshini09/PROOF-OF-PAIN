@@ -33,7 +33,10 @@ export function FlagshipDossiersSection({ compact = false }: { compact?: boolean
 
       <div className="grid gap-4 md:grid-cols-3">
         {summaries.map((item) => (
-          <Card key={item.slug} className="flex flex-col justify-between">
+          <Card
+            key={item.slug}
+            className="card-interactive flex flex-col justify-between border-indigo-100/90 bg-white/95 hover:border-indigo-200"
+          >
             <CardHeader className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="outline" className="text-[11px]">
@@ -50,16 +53,20 @@ export function FlagshipDossiersSection({ compact = false }: { compact?: boolean
 
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-secondary/60 rounded-md p-2.5">
-                  <div className="text-muted-foreground text-[11px]">Strong Proofs</div>
-                  <div className="text-base font-bold tabular-nums">{item.strongCount}</div>
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-2.5">
+                  <div className="text-[11px] font-medium text-indigo-700">Strong Proofs</div>
+                  <div className="text-base font-bold text-indigo-950 tabular-nums">
+                    {item.strongCount}
+                  </div>
                 </div>
-                <div className="bg-secondary/60 rounded-md p-2.5">
-                  <div className="text-muted-foreground inline-flex items-center gap-1 text-[11px]">
+                <div className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-2.5">
+                  <div className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                     <DollarSign className="size-3" />
                     Budget Proof
                   </div>
-                  <div className="text-base font-bold tabular-nums">{item.fundedCount}</div>
+                  <div className="text-base font-bold text-emerald-950 tabular-nums">
+                    {item.fundedCount}
+                  </div>
                 </div>
               </div>
 
